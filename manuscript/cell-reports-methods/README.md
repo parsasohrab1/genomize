@@ -2,9 +2,9 @@
 
 Revised files for the incomplete Cell Reports Methods submission and for the Molecular Genetics and Genomics funding check on the same title.
 
-- `Genomize.docx` is the file to upload.
-- `MANUSCRIPT.md` is the same text.
-- `COVER_LETTER.txt` is for the editor-only cover letter in Editorial Manager.
+- [`barekat-Genomics.docx`](barekat-Genomics.docx) is the manuscript file to upload (the repository retains its original filename).
+- [`MANUSCRIPT.md`](MANUSCRIPT.md) is the same text.
+- [`COVER_LETTER.txt`](COVER_LETTER.txt) is for the editor-only cover letter in Editorial Manager.
 
 What changed relative to the previous draft:
 

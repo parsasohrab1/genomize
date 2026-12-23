@@ -1,4 +1,4 @@
-# Python
+# Python environments and build output
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -7,39 +7,64 @@ dist/
 build/
 .venv/
 venv/
-.env
-.env.staging
-.env.*.local
+.mypy_cache/
+.ruff_cache/
 
-# IDE
+# Local configuration (keep versioned templates)
+.env
+.env.*
+!.env.example
+!.env.staging.example
+
+# Editor and OS artifacts
 .idea/
 .vscode/
 *.swp
+.DS_Store
+Thumbs.db
 
-# Data & models
+# Local data and models — never commit patient or partner data
 /data/raw/
 /data/processed/
+/data/uploads/
+/data/genomics/synthetic/
+/data/models/
 /data/reference/*
+!/data/reference/README.md
 !/data/reference/excerpts/
+!/data/reference/knowledge/
+/data/reference/knowledge/*
+!/data/reference/knowledge/iranian_af.tsv
+!/data/reference/targets/
+/data/reference/targets/*
+!/data/reference/targets/exome.bed
+!/data/reference/targets/pgx_panel.bed
 !/data/reference/public/
 /data/reference/public/*
 !/data/reference/public/manifest.json
-/data/models/
 *.bam
+*.bai
+*.cram
+*.crai
 *.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
 *.vcf
 *.vcf.gz
 
 # Testing
 .pytest_cache/
 .coverage
+.coverage.*
 htmlcov/
 
-# Docker
+# Docker service data
 postgres_data/
 minio_data/
 redis_data/
 
-# Dashboard
+# Dashboard dependencies and build state
 dashboard/node_modules/
 dashboard/dist/
+*.tsbuildinfo
