@@ -1,0 +1,13 @@
+rsid	chrom	pos	clinical_significance	review_status
+rs1801133	chr1	11796321	likely_pathogenic	practice guideline
+rs1800460	chr1	97915614	pathogenic	practice guideline
+rs4244285	chr10	96521657	drug_response	practice guideline
+rs1799853	chr10	96741053	likely_pathogenic	expert panel
+rs1142345	chr6	18130918	likely_pathogenic	practice guideline
+rs9000001	chr2	100001	pathogenic	expert panel
+rs9000002	chr3	200002	likely_benign	practice guideline
+rs9000003	chr4	300003	pathogenic	practice guideline
+rs9000004	chr5	400004	benign	expert panel
+rs9000005	chr7	500005	likely_pathogenic	practice guideline
+rs9000006	chr8	600006	benign	practice guideline
+rs9000007	chr9	700007	pathogenic	expert panel

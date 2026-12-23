@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -44,6 +45,7 @@ def evaluate_holdout(
     *,
     test_size: float = 0.25,
     random_state: int = 42,
+    train_transform: Callable[[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]] | None = None,
 ) -> tuple[EvaluationMetrics, object]:
     """Hold-out split and precision/recall computation."""
     stratify = y if len(np.unique(y)) > 1 else None
@@ -51,6 +53,11 @@ def evaluate_holdout(
         X, y, test_size=test_size, random_state=random_state, stratify=stratify
     )
 
+    original_train_size = len(y_train)
+    # Augmentation and other learned transforms must be applied to training data
+    # only, after the hold-out split, to prevent near-duplicate leakage.
+    if train_transform is not None:
+        X_train, y_train = train_transform(X_train, y_train)
     model.fit(X_train, y_train)
     y_pred = model.predict(X_test)
 
@@ -69,6 +76,6 @@ def evaluate_holdout(
         accuracy=float(accuracy_score(y_test, y_pred)),
         roc_auc=roc,
         holdout_size=len(y_test),
-        train_size=len(y_train),
+        train_size=original_train_size,
     )
     return metrics, model

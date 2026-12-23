@@ -1,6 +1,6 @@
 # Genomize
 
-Genomic and pharmacogenomic data analysis platform for identifying biomarkers and predicting drug response.
+Genomic and pharmacogenomic analysis platform for variant interpretation, biomarker evidence review, and guideline-backed pharmacogenomic annotation.
 
 ## Quick start
 
@@ -24,7 +24,7 @@ uvicorn barekat_genomics.api.main:app --reload
 |------|--------|
 | `data/synthetic_genomics.csv` | Full dataset with Gaussian Copula LD |
 | `data/benchmark/pipeline_*.csv/json` | Pipeline test ground truth |
-| `data/training/anonymized_training.csv` | ML model training (no PHI) |
+| `data/training/anonymized_training.csv` | Synthetic engineering tests only; not clinical model training |
 
 | Service | Address |
 |--------|------|
@@ -85,4 +85,4 @@ docker compose up worker
 
 ## Articles
 
-See [docs/ARTICLE.md](docs/ARTICLE.md) for the article prepared from this product (in preparation), [docs/TRL.md](docs/TRL.md) for the current evidence-based readiness assessment, and [docs/TRL5_VALIDATION_PROTOCOL.md](docs/TRL5_VALIDATION_PROTOCOL.md) for the validation gates required before claiming TRL 5. The integrated product is not currently demonstrated at TRL 5.
+See [docs/ARTICLE.md](docs/ARTICLE.md) for the article prepared from this product (in preparation), [docs/TRL.md](docs/TRL.md) for the current evidence-based readiness assessment, [docs/TRL5_VALIDATION_PROTOCOL.md](docs/TRL5_VALIDATION_PROTOCOL.md) for the validation gates required before claiming TRL 5, and [docs/TRL5_GAP_ASSESSMENT_2026-12-23.md](docs/TRL5_GAP_ASSESSMENT_2026-12-23.md) for the latest dataset, research-model, and test evidence. The integrated product is not currently demonstrated at TRL 5.

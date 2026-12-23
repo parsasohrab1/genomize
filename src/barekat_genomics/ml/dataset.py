@@ -7,12 +7,17 @@ from pathlib import Path
 
 import numpy as np
 
-from barekat_genomics.knowledge.loaders import CLINVAR_SIG_MAP, load_clinvar_tsv, load_pharmgkb_tsv, load_gnomad_tsv
+from barekat_genomics.knowledge.loaders import (
+    CLINVAR_SIG_MAP,
+    load_clinvar_tsv,
+    load_gnomad_tsv,
+    load_pharmgkb_tsv,
+)
 from barekat_genomics.knowledge.models import VariantKnowledge
 from barekat_genomics.ml.features import FEATURE_NAMES, extract_features
 from barekat_genomics.pipeline.variant_calling import CalledVariant
 
-POSITIVE_SIGS = {"pathogenic", "likely_pathogenic", "drug_response", "risk_factor"}
+POSITIVE_SIGS = {"pathogenic", "likely_pathogenic"}
 NEGATIVE_SIGS = {"benign", "likely_benign"}
 
 
@@ -20,7 +25,7 @@ def _label_from_clinvar(sig: str | None) -> int | None:
     if not sig:
         return None
     normalized = CLINVAR_SIG_MAP.get(sig.lower().replace(" ", "_"), sig.lower())
-    if normalized in POSITIVE_SIGS or sig.lower() == "drug_response":
+    if normalized in POSITIVE_SIGS:
         return 1
     if normalized in NEGATIVE_SIGS:
         return 0
@@ -50,9 +55,8 @@ def load_variant_scores(path: Path) -> dict[str, dict]:
 
 def build_labeled_dataset(knowledge_dir: Path) -> tuple[np.ndarray, np.ndarray, list[str]]:
     """
-    Labeling:
-    - Positive: ClinVar pathogenic/drug_response or PharmGKB level 1A/1B
-    - Negative: ClinVar benign
+    Rare-disease labels use high-confidence ClinVar pathogenic/benign assertions.
+    PGx annotations may enrich features but never create pathogenicity labels.
     """
     d = knowledge_dir
     clinvar = load_clinvar_tsv(d / "clinvar.tsv")
@@ -64,7 +68,9 @@ def build_labeled_dataset(knowledge_dir: Path) -> tuple[np.ndarray, np.ndarray, 
     y_rows: list[int] = []
     ids: list[str] = []
 
-    all_rsids = set(clinvar.keys()) | set(pharmgkb.keys()) | set(scores.keys())
+    # Only ClinVar-reviewed variants define the rare-disease target. PGx evidence
+    # is a feature source, never a substitute target for pathogenicity.
+    all_rsids = set(clinvar.keys())
     for rsid in sorted(all_rsids):
         if rsid.startswith("chr"):
             continue
@@ -85,9 +91,10 @@ def build_labeled_dataset(knowledge_dir: Path) -> tuple[np.ndarray, np.ndarray, 
             kb.phylop_score = sc["phylop_score"]
 
         label = _label_from_clinvar(cv.clinical_significance)
-        if label is None and kb.pgx_level:
-            label = 1 if kb.pgx_level.strip().upper() in ("1A", "1B", "A") else 0
         if label is None:
+            continue
+        review_status = (cv.clinvar_review_status or "").lower()
+        if "expert panel" not in review_status and "practice guideline" not in review_status:
             continue
 
         variant = CalledVariant(
@@ -151,9 +158,10 @@ _ANON_RSID_ORDER: list[str] = [
 
 def load_anonymized_training(csv_path: Path) -> tuple[np.ndarray, np.ndarray, list[str]]:
     """
-    Mapping of anonymized_training.csv to the model's 12-dimensional feature vector.
+    Mapping of explicitly synthetic/anonymized development data to model features.
 
-    Each population row → one training sample with approximate features from the PGx allele dose.
+    This helper is for fixture/engineering tests only; it is not a clinical training source.
+    Each population row maps to approximate features from the PGx allele dose.
     """
     import pandas as pd
 
@@ -191,7 +199,6 @@ def load_anonymized_training(csv_path: Path) -> tuple[np.ndarray, np.ndarray, li
             min(0.2 + 0.5 * strength, 1.0),  # polyphen
             min(0.2 + 0.3 * carrier / max(len(rsid_cols), 1), 1.0),  # phylop
             float(strength),  # pharmgkb_strength
-            0.85 if label == 1 else 0.2,  # clinvar_pathogenicity proxy
         ]
         assert len(values) == len(FEATURE_NAMES)
         X_rows.append(values)

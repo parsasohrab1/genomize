@@ -1,0 +1,6 @@
+gene	drug	cpic_level	guideline	action_fa	drug_fa
+CYP2C9	warfarin	A	CPIC warfarin guideline	بررسی ژنوتیپ و تنظیم دوز	وارفارین
+CYP2C19	clopidogrel	A	CPIC clopidogrel guideline	بررسی فنوتیپ متابولیزه‌کننده	کلوپیدوگرل
+TPMT	azathioprine	A	CPIC thiopurines guideline	تنظیم دوز بر اساس فنوتیپ	آزاتیوپرین
+DPYD	fluorouracil	A	CPIC fluoropyrimidines guideline	بررسی کمبود DPD پیش از درمان	فلورواوراسیل
+MTHFR	methotrexate	C	CPIC test fixture	شواهد ناکافی برای توصیه بالینی	متوترکسات

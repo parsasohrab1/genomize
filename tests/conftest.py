@@ -14,7 +14,7 @@ os.environ.setdefault("AUDIT_LOG_ENABLED", "true")
 os.environ.setdefault("MODEL_PATH", str(Path(__file__).resolve().parents[1] / "data" / "models"))
 os.environ.setdefault(
     "KNOWLEDGE_DIR",
-    str(Path(__file__).resolve().parents[1] / "data" / "reference" / "knowledge"),
+    str(Path(__file__).resolve().parent / "fixtures" / "knowledge"),
 )
 
 import pytest
@@ -23,25 +23,25 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+import barekat_genomics.models.annotation_cache
+import barekat_genomics.models.api_key
+import barekat_genomics.models.audit
+import barekat_genomics.models.billing
+import barekat_genomics.models.cohort
+import barekat_genomics.models.knowledge_asset
+
+# register the models for metadata
+import barekat_genomics.models.organization
+import barekat_genomics.models.patient
+import barekat_genomics.models.pipeline
+import barekat_genomics.models.report
+import barekat_genomics.models.result_cache
+import barekat_genomics.models.sample
+import barekat_genomics.models.user
+import barekat_genomics.models.variant  # noqa: F401
 from barekat_genomics.api.main import create_app
 from barekat_genomics.core.database import Base, get_db
 from barekat_genomics.models.user import User
-
-# register the models for metadata
-import barekat_genomics.models.organization  # noqa: F401
-import barekat_genomics.models.billing  # noqa: F401
-import barekat_genomics.models.cohort  # noqa: F401
-import barekat_genomics.models.api_key  # noqa: F401
-import barekat_genomics.models.result_cache  # noqa: F401
-import barekat_genomics.models.knowledge_asset  # noqa: F401
-import barekat_genomics.models.audit  # noqa: F401
-import barekat_genomics.models.annotation_cache  # noqa: F401
-import barekat_genomics.models.patient  # noqa: F401
-import barekat_genomics.models.pipeline  # noqa: F401
-import barekat_genomics.models.report  # noqa: F401
-import barekat_genomics.models.sample  # noqa: F401
-import barekat_genomics.models.variant  # noqa: F401
-import barekat_genomics.models.user  # noqa: F401
 
 DEV_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
 
@@ -55,7 +55,7 @@ def db_engine():
     )
 
     @event.listens_for(engine, "connect")
-    def _fk_pragma(dbapi_connection, connection_record):  # noqa: ARG001
+    def _fk_pragma(dbapi_connection, connection_record):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
@@ -70,8 +70,8 @@ def db_engine():
 def db_session(db_engine):
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=db_engine)
     session = TestingSessionLocal()
-    from barekat_genomics.models.organization import Organization, OrganizationMembership
     from barekat_genomics.core.tenant import DEFAULT_ORG_NAME, DEFAULT_ORG_SLUG
+    from barekat_genomics.models.organization import Organization, OrganizationMembership
 
     org = Organization(
         slug=DEFAULT_ORG_SLUG,

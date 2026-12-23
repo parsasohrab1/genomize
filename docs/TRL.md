@@ -1,7 +1,7 @@
 # Technology Readiness Assessment — Genomize
 
-**Assessment date:** 2026-12-14  
-**Assessment basis:** repository evidence on the `main` branch. This is an engineering evidence review, not a certification or regulatory determination.
+**Assessment date:** 2026-12-23  
+**Assessment basis:** repository evidence on development branch `work/trl5-evidence-20261223`. This is an engineering evidence review, not a certification or regulatory determination.
 
 ## Executive determination
 
@@ -11,12 +11,12 @@ A code-complete feature, passing unit test, synthetic benchmark, or GitHub Actio
 
 | Product area | Evidence visible in this repository | Current evidence-based assessment | TRL 5 blocker |
 |---|---|---|---|
-| Rare/inherited disease | Variant pipeline, knowledge registry, module/panel code, HPO/ClinVar/ClinGen acquisition plan, synthetic cases | TRL 3–4, provisional | No reproducible real-reference ingestion + phenotype-ranked evaluation on an independently curated relevant-environment case set |
-| Oncology genomics | Cancer gene panels, tumor/normal module, generic variant interpretation, synthetic oncology cases | TRL 3–4, provisional | No integrated CIViC/oncology evidence ingestion, tumor-context adjudication set, or oncology partner workflow validation |
-| Pharmacogenomics | CPIC/PharmGKB-oriented knowledge code, PGx pipeline, research component and tests | TRL 4 for limited research component only; product-level TRL 5 not demonstrated | No reproducible real release-pinned PharmCAT/ClinPGx/PharmVar run and independent diplotype/phenotype concordance study in a relevant environment |
+| Rare/inherited disease | ClinVar 400-row GRCh38 expert-panel/practice-guideline excerpt; ClinGen/HPO local excerpts; grouped research baseline | TRL 3–4, provisional | No patient-level cohort, full HPOA coverage, or partner-laboratory validation |
+| Oncology genomics | CIViC 01-Dec-2026 evidence summaries; held-out evidence-direction agreement 0.8681 | TRL 3–4, provisional | No tumor/normal patient cohort, treatment outcome validation, or oncology partner workflow |
+| Pharmacogenomics | ClinPGx clinical annotations and PharmCAT-packaged allele definitions; 387 unique star-allele mentions; allele resolution 0.9583 and citation 1.0000 | TRL 4 for limited research component only; product-level TRL 5 not demonstrated | No patient-level genotype/medication/outcome cohort or relevant-environment diplotype/phenotype validation |
 | Shared bioinformatics pipeline | FASTQ/BAM/VCF abstractions, workflow runners, simulation/production modes, tests | TRL 3–4, provisional | No documented end-to-end run on a representative partner/laboratory dataset and target-like compute environment |
-| Data/reference ingestion | Downloader for selected public sources and local knowledge loaders | TRL 3, provisional | Downloads have not been evidenced in a manifest on this branch; source-specific parsers and release/version checks are incomplete |
-| ML/model lifecycle | Classifier, training utilities, explainability, model registry-related code | TRL 3–4, provisional | Existing synthetic/anonymized training assets are not clinical truth; no module-specific external validation, calibration, or governed model promotion evidence |
+| Data/reference ingestion | Retained, checksummed public excerpts for ClinVar, ClinGen, HPO, CIViC, ClinPGx and PharmCAT allele definitions | TRL 3–4, provisional | Full raw ClinVar/HPO releases are not retained in this checkout; complete release ingestion and partner data mapping remain open |
+| ML/model lifecycle | Research-only baseline trained on 400 ClinVar records; 5-fold gene-grouped validation; ROC-AUC 0.6950 and balanced accuracy 0.6773 | TRL 3–4, provisional | Severe class imbalance, small curated excerpt, no independent patient cohort, external calibration, or clinical model promotion |
 | API, security and RBAC | FastAPI routes, authentication, tenant models, audit and security tests | TRL 4, provisional | No signed-off partner deployment, security assessment, operational acceptance, or traceable end-to-end validation evidence |
 | Dashboard and reporting | Dashboard source, reports and API integration | TRL 4, provisional | No witnessed user acceptance in a representative laboratory/clinical workflow |
 | Deployment/operations | Docker, staging, observability and deployment assets | TRL 4, provisional | No sustained target-like deployment evidence, operational runbook execution, recovery test, or partner sign-off |
@@ -25,11 +25,13 @@ These are conservative subsystem assessments based on repository artifacts, not 
 
 ## Evidence that exists
 
-- CI workflow for selected PGx research tests and synthetic integrated-genomics smoke tests.
+- Full project test suite: 173 passed, 0 failed; line coverage 74.92% (repository gate: 70%).
+- Ruff lint passed for the changed Python modules, scripts, and tests.
 - Synthetic data generator for rare disease, oncology, and PGx. Every generated record is explicitly marked `data_origin=synthetic` and `clinical_use=false`.
-- Public-reference acquisition script for ClinVar GRCh38 VCF, ClinGen gene validity, HPO phenotype-to-gene associations, and ClinPGx clinical annotations. The script's presence is not proof that downloads completed.
+- Locally retained, checksummed public-reference excerpts for ClinVar, ClinGen, HPO, CIViC, ClinPGx, and 22 PharmCAT/ClinPGx allele translation files. Full raw ClinVar/HPO downloads are not retained in this checkout.
 - Pipeline, knowledge registry, API, dashboard, RBAC, audit, reporting, and deployment code.
-- A simulated PGx pipeline validation report. Its simulated precision/recall values must not be presented as clinical performance.
+- Public-reference concordance run on retained excerpts: rare-disease precision 0.9415/recall 0.9867/F1 0.9636; oncology direction agreement 0.8681; PGx allele resolution 0.9583 and annotation citation 1.0000. These are cross-source concordance metrics, not clinical performance.
+- Research-only rare-disease baseline: precision 0.9631, recall 0.8347, F1 0.8943, ROC-AUC 0.6950, balanced accuracy 0.6773. It is not promoted into clinical runtime.
 
 ## Non-negotiable scientific and safety constraints
 
@@ -61,4 +63,4 @@ A simulated environment can support engineering verification, but it does not re
 
 The next controlled milestone is to complete the evidence protocol in `docs/TRL5_VALIDATION_PROTOCOL.md`. TRL status may be raised module-by-module only after the required evidence is recorded and reviewed. Do not set every module's TRL field to 5 merely to satisfy a target; that would be an unsupported maturity claim.
 
-The public-reference concordance run in `docs/PUBLIC_REFERENCE_EVIDENCE.md` connects pinned ClinVar, ClinGen, HPO, CIViC, and ClinPGx releases to the three modules. Direct PharmVar bulk download failed on 2026-12-14, so allele names come from the versioned ClinPGx/PharmCAT catalog instead. That run has no laboratory-owner signature and does not change the TRL 5 decision above.
+The latest reproducible local excerpt run is documented in `docs/PUBLIC_REFERENCE_EXCERPT_RUN.md`, with SHA-256 provenance in `data/reference/excerpts/manifest.json`. The research model and grouped-fold metrics are documented in `docs/TRL5_GAP_ASSESSMENT_2026-12-23.md` and `data/validation/rare_disease_reference_model.json`. Neither run has laboratory-owner acceptance or patient-level outcome validation; neither changes the TRL 5 decision above.

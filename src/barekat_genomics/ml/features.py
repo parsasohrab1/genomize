@@ -20,7 +20,6 @@ FEATURE_NAMES: list[str] = [
     "polyphen_damage",
     "phylop_norm",
     "pharmgkb_strength",
-    "clinvar_pathogenicity",
 ]
 
 
@@ -65,21 +64,6 @@ def _pharmgkb_strength(pgx_level: str | None) -> float:
     return 0.3
 
 
-def _clinvar_pathogenicity(sig: str | None) -> float:
-    if not sig:
-        return 0.5
-    mapping = {
-        "pathogenic": 1.0,
-        "likely_pathogenic": 0.85,
-        "drug_response": 0.9,
-        "risk_factor": 0.7,
-        "uncertain_significance": 0.5,
-        "benign": 0.1,
-        "likely_benign": 0.15,
-    }
-    return mapping.get(sig.lower().replace(" ", "_"), 0.5)
-
-
 def extract_features(
     variant: VariantLike,
     gene: str | None,
@@ -103,6 +87,5 @@ def extract_features(
         min(max(polyphen, 0.0), 1.0),
         min(max(phylop / 10.0, 0.0), 1.0),
         _pharmgkb_strength(kb.pgx_level),
-        _clinvar_pathogenicity(kb.clinical_significance),
     ]
     return FeatureVector(values=values)

@@ -15,8 +15,8 @@ CLINVAR_SIG_MAP = {
     "likely_pathogenic": "likely_pathogenic",
     "uncertain_significance": "uncertain_significance",
     "benign": "benign",
-    "drug_response": "pathogenic",
-    "risk_factor": "likely_pathogenic",
+    "drug_response": "drug_response",
+    "risk_factor": "risk_factor",
 }
 
 
@@ -104,7 +104,7 @@ def interpret_variants(
                     fv.to_list(),
                     global_importance=_importance_map() or None,
                 )
-            except Exception:
+            except (ImportError, ValueError, RuntimeError, TypeError, AttributeError):
                 explain = {"method": None, "top_features": []}
 
         clinical_sig = _resolve_clinical_significance(kb, ml_score, gene)
@@ -216,7 +216,10 @@ def _resolve_clinical_significance(
 ) -> str:
     if kb and kb.clinical_significance:
         mapped = CLINVAR_SIG_MAP.get(kb.clinical_significance, kb.clinical_significance)
-        if mapped in ("pathogenic", "likely_pathogenic", "uncertain_significance", "benign"):
+        if mapped in (
+            "pathogenic", "likely_pathogenic", "uncertain_significance", "benign",
+            "drug_response", "risk_factor",
+        ):
             return mapped
     if gene in PHARMACOGENOMIC_GENES and ml_score > 0.7:
         return "pathogenic"

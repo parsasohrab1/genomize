@@ -16,7 +16,7 @@ CLINVAR_SIG_MAP = {
     "benign": "benign",
     "likely benign": "benign",
     "likely_benign": "benign",
-    "drug_response": "pathogenic",
+    "drug_response": "drug_response",
 }
 
 

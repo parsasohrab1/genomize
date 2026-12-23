@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import numpy as np
 from sklearn.ensemble import (
     HistGradientBoostingClassifier,
     RandomForestClassifier,
@@ -16,7 +15,6 @@ from sklearn.neural_network import MLPClassifier
 from barekat_genomics.ml.dataset import (
     augment_dataset,
     build_labeled_dataset,
-    load_anonymized_training,
 )
 from barekat_genomics.ml.evaluation import EvaluationMetrics, evaluate_holdout
 from barekat_genomics.ml.explain import compute_and_persist_importance
@@ -111,26 +109,21 @@ def train_variant_classifier(
 ) -> tuple[object, EvaluationMetrics, ModelRegistry]:
     X, y, _ids = build_labeled_dataset(knowledge_dir)
 
-    if training_csv and Path(training_csv).is_file():
-        X_anon, y_anon, _ = load_anonymized_training(Path(training_csv))
-        if fine_tune:
-            # limited fine-tune: fewer iterations of anonymized data for mild adaptation
-            X = np.vstack([X, X_anon, X_anon[: max(1, len(X_anon) // 3)]])
-            y = np.concatenate([y, y_anon, y_anon[: max(1, len(y_anon) // 3)]])
-        else:
-            X = np.vstack([X, X_anon])
-            y = np.concatenate([y, y_anon])
+    if training_csv is not None or fine_tune:
+        raise ValueError(
+            "Synthetic/anonymized PGx proxy rows are not accepted for pathogenicity-model training. "
+            "Use a separately curated, consented cohort with a documented label protocol."
+        )
 
-    if augment:
-        X, y = augment_dataset(X, y)
+    train_transform = augment_dataset if augment else None
 
     baseline_metrics = None
     if compare_baseline:
         baseline = build_baseline_rf()
-        baseline_metrics, _ = evaluate_holdout(baseline, X, y)
+        baseline_metrics, _ = evaluate_holdout(baseline, X, y, train_transform=train_transform)
 
     model = build_ensemble_model(deep_tabular=deep_tabular)
-    metrics, trained = evaluate_holdout(model, X, y)
+    metrics, trained = evaluate_holdout(model, X, y, train_transform=train_transform)
 
     delta = {}
     if baseline_metrics is not None:

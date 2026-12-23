@@ -1,0 +1,6 @@
+rsid	gene	drug	phenotype	pgx_level
+rs4244285	CYP2C19	clopidogrel	Reduced metabolism	1A
+rs1799853	CYP2C9	warfarin	Reduced metabolism	1A
+rs1142345	TPMT	azathioprine	Reduced activity	1A
+rs1800460	DPYD	fluorouracil	Reduced metabolism	1A
+rs1801133	MTHFR	methotrexate	Altered folate metabolism	2B
