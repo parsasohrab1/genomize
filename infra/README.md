@@ -18,6 +18,6 @@ The computational pipeline definitions remain in [workflows/](../workflows/).
 - [docker-compose.staging.yml](../docker-compose.staging.yml): simulated staging stack.
 - [docker-compose.observability.yml](../docker-compose.observability.yml): optional monitoring overlay.
 
-Run Compose commands from the repository root. See the [architecture guide](../docs/architecture/INFRASTRUCTURE.md) and [operator guide](../docs/operations/OPERATOR_GUIDE.md) for deployment instructions.
+Run Compose commands from the repository root. The default application Dockerfile builds the React dashboard in a separate Node stage; the staging stack uses the image rather than mounting a host build. Use `docker compose --env-file .env.staging -f docker-compose.staging.yml` for direct staging commands after generating your ignored credentials with `python scripts/prepare_staging_env.py`. See the [architecture guide](../docs/architecture/INFRASTRUCTURE.md) and [operator guide](../docs/operations/OPERATOR_GUIDE.md) for deployment instructions.
 
 If an existing local environment still contains the previous Kubernetes template location, update the setting to `KUBERNETES_JOB_TEMPLATE=infra/kubernetes/pipeline-job.yaml`. The runner also recognizes the previous default when no file exists there.

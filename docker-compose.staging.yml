@@ -3,7 +3,7 @@ services:
   api:
     build: .
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
       - .env.staging
     environment:
@@ -23,10 +23,15 @@ services:
         condition: service_started
     volumes:
       - ./data:/data
-      - ./dashboard/dist:/app/dashboard/dist:ro
     command: >
       sh -c "alembic upgrade head &&
              uvicorn barekat_genomics.api.main:app --host 0.0.0.0 --port 8000 --workers 2"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
   worker:
     build: .
@@ -39,6 +44,8 @@ services:
       REFERENCE_DIR: /data/reference/GRCh38
       LOG_JSON: "true"
     depends_on:
+      api:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       redis:
@@ -51,10 +58,10 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: barekat
-      POSTGRES_PASSWORD: barekat_staging
+      POSTGRES_PASSWORD: ${STAGING_POSTGRES_PASSWORD:?Run scripts/prepare_staging_env.py}
       POSTGRES_DB: barekat_genomics_staging
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - staging_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -66,7 +73,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6380:6379"
+      - "127.0.0.1:6380:6379"
     volumes:
       - staging_redis_data:/data
     healthcheck:
@@ -78,11 +85,11 @@ services:
   minio:
     image: minio/minio:latest
     ports:
-      - "9010:9000"
-      - "9011:9001"
+      - "127.0.0.1:9010:9000"
+      - "127.0.0.1:9011:9001"
     environment:
-      MINIO_ROOT_USER: barekat
-      MINIO_ROOT_PASSWORD: barekatstagingsecret
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?Run scripts/prepare_staging_env.py}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?Run scripts/prepare_staging_env.py}
     volumes:
       - staging_minio_data:/data
     command: server /data --console-address ":9001"

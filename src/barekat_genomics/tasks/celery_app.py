@@ -12,6 +12,7 @@ celery_app = Celery(
     "barekat_genomics",
     broker=settings.celery_broker_url,
     backend=settings.celery_result_backend,
+    include=["barekat_genomics.tasks.pipeline_tasks"],
 )
 
 default_exchange = Exchange("barekat", type="direct")
@@ -41,4 +42,3 @@ celery_app.conf.update(
     },
 )
 
-celery_app.autodiscover_tasks(["barekat_genomics.tasks"])

@@ -1,0 +1,21 @@
+# Keep local credentials, runtime data, and generated artifacts out of build context.
+.git
+.env
+.env.*
+data/
+**/__pycache__/
+**/*.py[cod]
+.venv/
+venv/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.mypy_cache/
+**/*.egg-info/
+**/node_modules/
+**/dist/
+**/*.tsbuildinfo
+.coverage*
+htmlcov/
+docs/
+research/
+tests/

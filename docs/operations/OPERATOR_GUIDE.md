@@ -5,22 +5,23 @@ This guide is for the lab operator and system administrator so they can move a s
 ## 1) Prerequisites
 
 - Docker Desktop / Docker Engine
-- Python 3.10+ and Node 20+ (only for local bootstrap/Staging)
+- Docker Compose with the `--wait` option
+- Python 3.10+ for local credential generation (no host Python packages or Node.js required)
 - At least 8 GB RAM for compose
 
 ## 2) One-click Staging deployment
 
 ```bash
 # Linux / macOS
-cp .env.staging.example .env.staging
 bash scripts/bootstrap_staging.sh
 ```
 
 ```powershell
 # Windows
-Copy-Item .env.staging.example .env.staging
 powershell -ExecutionPolicy Bypass -File scripts/bootstrap_staging.ps1
 ```
+
+The bootstrap builds the dashboard into the application image, runs migrations, seeds demo accounts in the staging database, and verifies liveness, dependencies and the built dashboard. It generates random passwords in the Git-ignored `.env.staging` file on the first run and stops with an error if a required step fails. Ports are bound to localhost for local demos. Read the generated `GENOMIZE_DEMO_*_PASSWORD` values from your local environment file for initial sign-in. Existing accounts are not reset. Do not copy credentials into Git or use this staging setup for production.
 
 Services:
 
@@ -34,8 +35,12 @@ Services:
 Stop:
 
 ```bash
-docker compose -f docker-compose.staging.yml down
+docker compose --env-file .env.staging -f docker-compose.staging.yml down
 ```
+
+### Existing staging installations
+
+The revised bootstrap does not overwrite existing `.env.staging` files. For an older installation, back up the file privately; add `STAGING_POSTGRES_PASSWORD` matching the password already in your `DATABASE_URL`, keep the existing MinIO credentials in `S3_ACCESS_KEY` and `S3_SECRET_KEY`, and set distinct newly generated `GENOMIZE_DEMO_*_PASSWORD` values. Keep the existing JWT and encryption secrets where they protect existing data. Changing database, storage or encryption credentials requires a planned migration. Fresh installations should let the bootstrap generate the file instead of copying the template manually.
 
 ## 3) Operator workflow (10 minutes)
 
