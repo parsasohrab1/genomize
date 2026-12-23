@@ -83,7 +83,9 @@ services:
       retries: 10
 
   minio:
-    image: minio/minio:latest
+    build:
+      context: .
+      dockerfile: infra/docker/minio/Dockerfile
     ports:
       - "127.0.0.1:9010:9000"
       - "127.0.0.1:9011:9001"
