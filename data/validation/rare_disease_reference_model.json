@@ -1,6 +1,6 @@
 {
   "created_at": "2026-12-23T07:35:02.459321+00:00",
-  "code_commit": "26a294d876339a1e7fa088393b074a1f62d51dfe",
+  "code_commit": "34f9e31c18b7dc8c0a65a2757385f4042bee8c9c",
   "working_tree_dirty": false,
   "model_type": "research_only_random_forest",
   "target": "ClinVar pathogenic vs benign classification",
