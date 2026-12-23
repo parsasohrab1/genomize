@@ -1,0 +1,33 @@
+name: staging-ci
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test the staging smoke client
+        run: python -m unittest tests.test_staging_smoke tests.test_prepare_staging_env
+      - name: Build and verify local staging
+        run: bash scripts/bootstrap_staging.sh
+      - name: Check authentication on the fresh demo database
+        run: |
+          docker compose --env-file .env.staging -f docker-compose.staging.yml exec -T \
+            api python scripts/smoke_staging.py --demo-login
+      - name: Verify the worker registered the pipeline task
+        run: |
+          docker compose --env-file .env.staging -f docker-compose.staging.yml exec -T api python -c \
+            'from barekat_genomics.tasks.celery_app import celery_app; registered = celery_app.control.inspect(timeout=5).registered() or {}; assert any("barekat_genomics.run_pipeline" in tasks for tasks in registered.values()), "pipeline task not registered"'
+      - name: Show staging logs on failure
+        if: failure()
+        run: docker compose --env-file .env.staging -f docker-compose.staging.yml logs --tail=100
+      - name: Remove CI-only staging containers and volumes
+        if: always()
+        run: if [ -f .env.staging ]; then docker compose --env-file .env.staging -f docker-compose.staging.yml down -v; fi

@@ -58,6 +58,12 @@ class TestRunners:
         runner = get_runner("celery")
         assert runner.name == "celery"
 
+    def test_worker_loads_pipeline_task(self):
+        from barekat_genomics.tasks.celery_app import celery_app
+
+        celery_app.loader.import_default_modules()
+        assert "barekat_genomics.run_pipeline" in celery_app.tasks
+
     def test_unknown_runner_raises(self):
         from barekat_genomics.pipeline.runners import get_runner
         import pytest

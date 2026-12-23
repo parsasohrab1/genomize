@@ -32,6 +32,14 @@ python -m pytest -q -o addopts= tests/test_integrated_genomics.py tests/test_pub
 
 The default application test command includes the coverage threshold defined in `pyproject.toml`. The targeted commands disable that global threshold for the selected suites, as the existing research CI does.
 
+For a dependency-free check of the staging smoke-test client:
+
+```bash
+python -m unittest tests.test_staging_smoke tests.test_prepare_staging_env
+```
+
+The staging CI also builds the application image and checks the local simulated stack, including the built dashboard, demo authentication and pipeline-task registration. This is a software smoke test, not clinical validation.
+
 For dashboard changes:
 
 ```bash

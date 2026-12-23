@@ -21,8 +21,9 @@
 ## Staging
 
 ```bash
-docker compose -f docker-compose.staging.yml up -d --build
-# or: bash scripts/bootstrap_staging.sh
+bash scripts/bootstrap_staging.sh
+# For direct Compose commands after preparing the local staging environment:
+# docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --build
 ```
 
 | Service | Port |

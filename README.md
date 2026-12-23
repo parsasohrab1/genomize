@@ -57,11 +57,10 @@ For frontend development, run `cd dashboard && npm run dev` with the local API r
 For a separate simulated staging stack, follow the [operator guide](docs/operations/OPERATOR_GUIDE.md) and the existing bootstrap scripts:
 
 ```bash
-cp .env.staging.example .env.staging
 bash scripts/bootstrap_staging.sh
 ```
 
-On Windows: `powershell -File scripts/bootstrap_staging.ps1`. Stop local development services before using staging, which also exposes port 8000.
+On Windows: `powershell -File scripts/bootstrap_staging.ps1`. Staging builds the API and dashboard inside Docker, creates demo accounts inside the staging database, and checks its dependencies and the built UI. It requires Docker Compose with the `--wait` option and Python 3.10+ to generate local-only credentials, but no host Node.js or Python dependencies. Existing staging environments are never silently overwritten. The staging ports bind only to localhost; stop local development services before using staging, which also exposes port 8000.
 
 ## Repository layout
 

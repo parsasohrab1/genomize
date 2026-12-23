@@ -7,11 +7,12 @@ from sqlalchemy import engine_from_config, pool
 
 from barekat_genomics.core.config import get_settings
 from barekat_genomics.core.database import Base
+from barekat_genomics.core.database_url import alembic_database_url
 import barekat_genomics.models  # noqa: F401
 
 config = context.config
 settings = get_settings()
-config.set_main_option("sqlalchemy.url", settings.database_url)
+config.set_main_option("sqlalchemy.url", alembic_database_url(settings.database_url))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

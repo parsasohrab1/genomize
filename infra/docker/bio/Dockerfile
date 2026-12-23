@@ -20,10 +20,9 @@ ENV REFERENCE_DIR=/data/reference/GRCh38
 ENV MAMBA_DOCKERFILE_ACTIVATE=1
 
 # Python application (Celery worker)
-COPY pyproject.toml .
-RUN pip install --no-cache-dir -e .
-
+COPY pyproject.toml README.md ./
 COPY src/ src/
+RUN python -m pip install --no-cache-dir -e .
 COPY alembic/ alembic/
 COPY alembic.ini .
 

@@ -11,6 +11,8 @@ jobs:
           cache: "pip"
       - name: Install project and test dependencies
         run: python -m pip install --upgrade pip && pip install -e ".[dev]"
+      - name: Test database driver selection
+        run: python -m unittest tests.test_database_url
       - name: Test existing pharmacogenomics research
         run: python -m pytest -q -o addopts= research/pgx_equity
       - name: Generate integrated synthetic genomics fixtures
