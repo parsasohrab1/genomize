@@ -1,31 +1,31 @@
 # Documentation
 
-This directory contains the maintained Genomize documentation. Start with the [repository README](../README.md) for local setup and the project layout.
+This directory contains the maintained Genomize documentation. Start with the [repository README](../README.md) for local setup and the project layout. Commands in these documents are run from the repository root unless stated otherwise. The maintained files are grouped by architecture, operations, validation, research, partner and outreach topics.
 
 ## Run and operate
 
 | Document | Purpose |
 | --- | --- |
-| [Infrastructure](INFRASTRUCTURE.md) | Architecture, services, deployment and API overview |
-| [Operator guide](OPERATOR_GUIDE.md) | Staging demo and laboratory workflow |
+| [Infrastructure](architecture/INFRASTRUCTURE.md) | Architecture, services, deployment and API overview |
+| [Operator guide](operations/OPERATOR_GUIDE.md) | Staging demo and laboratory workflow |
 | [Reference setup](../data/reference/README.md) | Reference bundle management and public reference data |
 | [Contributing](../CONTRIBUTING.md) | Development, testing and repository conventions |
 | [Report schema](../schemas/clinical_report.v1.json) | Versioned clinical report data contract |
 
 ## Engineering and validation
 
-- [Integrated AI development](INTEGRATED_AI_DEVELOPMENT.md) — rare disease, oncology and PGx development plan.
-- [Pipeline validation](PIPELINE_VALIDATION.md) — existing pipeline benchmark.
-- [Public reference evidence](PUBLIC_REFERENCE_EVIDENCE.md) — recorded public data concordance and limitations.
-- [Technology readiness assessment](TRL.md) — current evidence and blockers.
-- [TRL 5 validation protocol](TRL5_VALIDATION_PROTOCOL.md) — requirements for future relevant-environment validation.
-- [Compliance checklist](COMPLIANCE_CHECKLIST.md) — existing controls and gaps; not certification.
+- [Integrated AI development](architecture/INTEGRATED_AI_DEVELOPMENT.md) — rare disease, oncology and PGx development plan.
+- [Pipeline validation](validation/PIPELINE_VALIDATION.md) — existing pipeline benchmark.
+- [Public reference evidence](validation/PUBLIC_REFERENCE_EVIDENCE.md) — recorded public data concordance and limitations.
+- [Technology readiness assessment](validation/TRL.md) — current evidence and blockers.
+- [TRL 5 validation protocol](validation/TRL5_VALIDATION_PROTOCOL.md) — requirements for future relevant-environment validation.
+- [Compliance checklist](operations/COMPLIANCE_CHECKLIST.md) — existing controls and gaps; not certification.
 
 ## Research and publication
 
 - [PGx-equity research code](../research/pgx_equity/)
-- [Article status](ARTICLE.md)
-- [Cell Reports Methods manuscript](../manuscript/cell-reports-methods/README.md)
+- [Article status](research/ARTICLE.md)
+- [Cell Reports Methods manuscript](../research/manuscripts/cell-reports-methods/README.md)
 
 ## Partners, outreach and IP
 

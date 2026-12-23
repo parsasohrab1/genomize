@@ -11,7 +11,7 @@ This directory includes lightweight versioned assets and manifests. The full GRC
 | [knowledge/](knowledge/) | Local knowledge fixture |
 | [targets/](targets/) | BED target definitions |
 
-See [public reference evidence](../../docs/PUBLIC_REFERENCE_EVIDENCE.md) for the analytical concordance run and its limitations.
+See [public reference evidence](../../docs/validation/PUBLIC_REFERENCE_EVIDENCE.md) for the analytical concordance run and its limitations.
 
 ## Production pipeline reference bundle
 
@@ -38,4 +38,4 @@ python scripts/acquire_genomic_reference_data.py
 
 Downloaded files and their provenance manifest are written to `data/reference/public/`. Review current upstream terms before redistributing any new assets. The downloader is separate from preparing a full production reference bundle.
 
-See [infrastructure](../../docs/INFRASTRUCTURE.md) and [integrated AI development](../../docs/INTEGRATED_AI_DEVELOPMENT.md) for additional context.
+See [infrastructure](../../docs/architecture/INFRASTRUCTURE.md) and [integrated AI development](../../docs/architecture/INTEGRATED_AI_DEVELOPMENT.md) for additional context.

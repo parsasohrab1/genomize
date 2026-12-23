@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     procps curl \
     && rm -rf /var/lib/apt/lists/*
 
-COPY docker/bio/environment.yml /tmp/environment.yml
+COPY infra/docker/bio/environment.yml /tmp/environment.yml
 RUN micromamba install -y -n base -f /tmp/environment.yml \
     && micromamba clean -a --yes
 

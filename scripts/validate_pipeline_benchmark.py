@@ -3,7 +3,7 @@
 
 Usage:
   python scripts/validate_pipeline_benchmark.py
-  python scripts/validate_pipeline_benchmark.py --write docs/PIPELINE_VALIDATION.md
+  python scripts/validate_pipeline_benchmark.py --write docs/validation/PIPELINE_VALIDATION.md
 """
 
 from __future__ import annotations

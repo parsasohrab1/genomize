@@ -59,6 +59,6 @@ A simulated environment can support engineering verification, but it does not re
 
 **Current decision: TRL 5 NOT ATTAINED for the integrated product or for any of the three clinical modules on the evidence currently present in this repository.**
 
-The next controlled milestone is to complete the evidence protocol in `docs/TRL5_VALIDATION_PROTOCOL.md`. TRL status may be raised module-by-module only after the required evidence is recorded and reviewed. Do not set every module's TRL field to 5 merely to satisfy a target; that would be an unsupported maturity claim.
+The next controlled milestone is to complete the evidence protocol in `docs/validation/TRL5_VALIDATION_PROTOCOL.md`. TRL status may be raised module-by-module only after the required evidence is recorded and reviewed. Do not set every module's TRL field to 5 merely to satisfy a target; that would be an unsupported maturity claim.
 
-The public-reference concordance run in `docs/PUBLIC_REFERENCE_EVIDENCE.md` connects pinned ClinVar, ClinGen, HPO, CIViC, and ClinPGx releases to the three modules. Direct PharmVar bulk download failed on 2026-12-14, so allele names come from the versioned ClinPGx/PharmCAT catalog instead. That run has no laboratory-owner signature and does not change the TRL 5 decision above.
+The public-reference concordance run in `docs/validation/PUBLIC_REFERENCE_EVIDENCE.md` connects pinned ClinVar, ClinGen, HPO, CIViC, and ClinPGx releases to the three modules. Direct PharmVar bulk download failed on 2026-12-14, so allele names come from the versioned ClinPGx/PharmCAT catalog instead. That run has no laboratory-owner signature and does not change the TRL 5 decision above.

@@ -103,4 +103,4 @@ In development mode (`DEBUG=true`) interactive documentation is available at `/d
 - [ ] PDF downloaded
 - [ ] Events are visible in Audit
 
-More infrastructure documentation: [INFRASTRUCTURE.md](INFRASTRUCTURE.md)
+More infrastructure documentation: [INFRASTRUCTURE.md](../architecture/INFRASTRUCTURE.md)

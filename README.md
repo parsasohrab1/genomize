@@ -2,15 +2,15 @@
 
 Genomize is a genomic and pharmacogenomic analysis platform that combines sequencing workflows, variant interpretation, evidence-linked reports, and a web dashboard for laboratory workflows.
 
-**Development and validation status:** the integrated platform has not yet been demonstrated at TRL 5. Synthetic fixtures and public-reference concordance are engineering evidence, not clinical validation. See [readiness assessment](docs/TRL.md) and [validation protocol](docs/TRL5_VALIDATION_PROTOCOL.md).
+**Development and validation status:** the integrated platform has not yet been demonstrated at TRL 5. Synthetic fixtures and public-reference concordance are engineering evidence, not clinical validation. See [readiness assessment](docs/validation/TRL.md) and [validation protocol](docs/validation/TRL5_VALIDATION_PROTOCOL.md).
 
 ## Start here
 
 | I want to… | Go to |
 | --- | --- |
 | Run the software locally | [Quick start](#quick-start) |
-| Deploy a staging demo or operate the lab workflow | [Operator guide](docs/OPERATOR_GUIDE.md) |
-| Understand the components and deployment | [Infrastructure](docs/INFRASTRUCTURE.md) |
+| Deploy a staging demo or operate the lab workflow | [Operator guide](docs/operations/OPERATOR_GUIDE.md) |
+| Understand the components and deployment | [Infrastructure](docs/architecture/INFRASTRUCTURE.md) |
 | Work with reference and synthetic data | [Data guide](data/README.md) |
 | Find testing and contribution instructions | [Contributing](CONTRIBUTING.md) |
 | Find all maintained documents, research and evidence | [Documentation index](docs/README.md) |
@@ -54,7 +54,7 @@ celery -A barekat_genomics.tasks.celery_app worker -Q default,urgent --loglevel=
 
 For frontend development, run `cd dashboard && npm run dev` with the local API running; Vite serves the dashboard at http://localhost:5173.
 
-For a separate simulated staging stack, follow the [operator guide](docs/OPERATOR_GUIDE.md) and the existing bootstrap scripts:
+For a separate simulated staging stack, follow the [operator guide](docs/operations/OPERATOR_GUIDE.md) and the existing bootstrap scripts:
 
 ```bash
 cp .env.staging.example .env.staging
@@ -75,9 +75,8 @@ On Windows: `powershell -File scripts/bootstrap_staging.ps1`. Stop local develop
 | [data/](data/) | Synthetic fixtures, reference excerpts, manifests and validation records |
 | [scripts/](scripts/) | Setup, seeding, reference data acquisition, training and validation utilities |
 | [workflows/](workflows/) | Nextflow and Snakemake definitions |
-| [docker/](docker/), [infra/](infra/), [k8s/](k8s/) | Worker images, deployment and observability configuration |
-| [research/](research/) | Research components and their dedicated tests |
-| [manuscript/](manuscript/) | Publication materials |
+| [infra/](infra/README.md) | Worker images, Kubernetes, AWS Batch and observability |
+| [research/](research/README.md) | Research code, dedicated tests and publication materials |
 | [docs/](docs/) | Operator, engineering, validation and partner documentation |
 
 The product name is Genomize; the Python import namespace remains `barekat_genomics` for compatibility.
@@ -91,12 +90,12 @@ FASTQ → quality control (FastQC/MultiQC) → alignment (BWA-MEM2) → duplicat
 | `simulated` | Local development, smoke tests and demo fixtures |
 | `production` | Bioinformatics worker and real tools; requires a validated reference bundle and appropriate authorized inputs |
 
-See [reference setup](data/reference/README.md), [pipeline validation](docs/PIPELINE_VALIDATION.md) and [integrated AI development](docs/INTEGRATED_AI_DEVELOPMENT.md) for details.
+See [reference setup](data/reference/README.md), [pipeline validation](docs/validation/PIPELINE_VALIDATION.md) and [integrated AI development](docs/architecture/INTEGRATED_AI_DEVELOPMENT.md) for details.
 
 ## Research and publications
 
-- [PGx population-equity research](research/pgx_equity/) and its [article status](docs/ARTICLE.md).
-- [Cell Reports Methods manuscript materials](manuscript/cell-reports-methods/README.md).
-- [Recorded public reference evidence](docs/PUBLIC_REFERENCE_EVIDENCE.md) and its limitations.
+- [PGx population-equity research](research/pgx_equity/) and its [article status](docs/research/ARTICLE.md).
+- [Cell Reports Methods manuscript materials](research/manuscripts/cell-reports-methods/README.md).
+- [Recorded public reference evidence](docs/validation/PUBLIC_REFERENCE_EVIDENCE.md) and its limitations.
 
 Development, simulations and research materials must not be used as evidence of clinical readiness on their own. Keep identifiable patient and partner data out of this public repository.

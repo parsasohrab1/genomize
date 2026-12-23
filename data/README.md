@@ -30,4 +30,4 @@ The first three commands can overwrite versioned synthetic fixtures. Review any 
 - Keep reference releases and their checksums, source citations, and applicable usage terms traceable.
 - Keep synthetic labels separate from public assertions and independently curated clinical evaluation data.
 
-See [integrated AI development](../docs/INTEGRATED_AI_DEVELOPMENT.md), [public reference evidence](../docs/PUBLIC_REFERENCE_EVIDENCE.md), and the [TRL 5 validation protocol](../docs/TRL5_VALIDATION_PROTOCOL.md).
+See [integrated AI development](../docs/architecture/INTEGRATED_AI_DEVELOPMENT.md), [public reference evidence](../docs/validation/PUBLIC_REFERENCE_EVIDENCE.md), and the [TRL 5 validation protocol](../docs/validation/TRL5_VALIDATION_PROTOCOL.md).

@@ -66,6 +66,26 @@ class TestRunners:
             get_runner("unknown")
 
 
+    def test_kubernetes_template_uses_relocated_default(self, tmp_path, monkeypatch):
+        from pathlib import Path
+
+        from barekat_genomics.core.config import DEFAULT_KUBERNETES_JOB_TEMPLATE
+        from barekat_genomics.pipeline.runners.kubernetes_runner import _resolve_template_path
+
+        monkeypatch.chdir(tmp_path)
+        default = Path(DEFAULT_KUBERNETES_JOB_TEMPLATE)
+        default.parent.mkdir(parents=True)
+        default.touch()
+        assert _resolve_template_path("k8s/pipeline-job.yaml") == default
+        assert _resolve_template_path(DEFAULT_KUBERNETES_JOB_TEMPLATE) == default
+        assert _resolve_template_path("custom/job.yaml") == Path("custom/job.yaml")
+
+        legacy = Path("k8s/pipeline-job.yaml")
+        legacy.parent.mkdir()
+        legacy.touch()
+        assert _resolve_template_path(str(legacy)) == legacy
+
+
 class TestInterpretationWithCacheDisabled:
     def test_interpret_variants_still_works(self):
         from barekat_genomics.pipeline.variant_calling import call_variants

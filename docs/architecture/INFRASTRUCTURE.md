@@ -32,7 +32,7 @@ docker compose -f docker-compose.staging.yml up -d --build
 | Redis | 6380 |
 | MinIO | 9010 / 9011 |
 
-Operator guide: [OPERATOR_GUIDE.md](OPERATOR_GUIDE.md)
+Operator guide: [OPERATOR_GUIDE.md](../operations/OPERATOR_GUIDE.md)
 
 ## Dashboard
 
@@ -67,7 +67,7 @@ Operator guide: [OPERATOR_GUIDE.md](OPERATOR_GUIDE.md)
 ## Components
 
 - **dashboard/**: React + Vite + Tailwind dashboard (RTL, Persian)
-- **docker/bio/**: Bioinformatics worker image (FastQC, BWA-MEM2, GATK, SnpEff)
+- **infra/docker/bio/**: Bioinformatics worker image (FastQC, BWA-MEM2, GATK, SnpEff)
 - **pipeline/**: QC → Alignment → Variant Calling → Annotation → ML Interpretation
 - **core/**: Config, database, HIPAA security, audit logging, S3 storage
 - **models/**: SQLAlchemy ORM (patients, samples, variants, reports)
@@ -85,14 +85,14 @@ BAM   → samtools QC → MarkDuplicates → GATK HaplotypeCaller → SnpEff →
 | Mode | Env | Description |
 |------|-----|-------------|
 | `simulated` | `PIPELINE_MODE=simulated` | Default — no external tools |
-| `production` | `PIPELINE_MODE=production` | Real tools in `docker/bio` worker |
+| `production` | `PIPELINE_MODE=production` | Real tools in `infra/docker/bio` worker |
 
 ### Reference / MinIO / Benchmark
 
 ```bash
 python scripts/setup_reference.py validate
 python scripts/setup_reference.py upload-minio
-python scripts/validate_pipeline_benchmark.py --write docs/PIPELINE_VALIDATION.md
+python scripts/validate_pipeline_benchmark.py --write docs/validation/PIPELINE_VALIDATION.md
 ```
 
 | Method | Endpoint |
@@ -102,4 +102,4 @@ python scripts/validate_pipeline_benchmark.py --write docs/PIPELINE_VALIDATION.m
 | GET | `/api/v1/pipeline/jobs/{id}/qc` |
 | GET | `/api/v1/samples/{id}/qc` |
 
-Reference setup: [data/reference/README.md](../data/reference/README.md)
+Reference setup: [data/reference/README.md](../../data/reference/README.md)

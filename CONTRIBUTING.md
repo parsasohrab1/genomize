@@ -50,4 +50,4 @@ Review the diff, including generated artifacts, before committing. Document chan
 - Avoid committing caches, compiled files, build output or downloaded reference bundles.
 - Use small, focused commits and pull requests that state what changed and which checks actually ran.
 
-For the clinical validation boundaries, consult [TRL](docs/TRL.md) and [TRL 5 validation protocol](docs/TRL5_VALIDATION_PROTOCOL.md).
+For the clinical validation boundaries, consult [TRL](docs/validation/TRL.md) and [TRL 5 validation protocol](docs/validation/TRL5_VALIDATION_PROTOCOL.md).
