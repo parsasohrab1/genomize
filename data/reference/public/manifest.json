@@ -111,5 +111,6 @@
         "VKORC1_translation.json": "14743fce72292ea83529b7673b5e6db2a7104816e59f6d61540f85c429e202dd"
       }
     }
-  ]
-}
+  ],
+  "retention_note": "Historical provenance from 2026-12-14: raw downloads recorded below are not retained in this checkout. Current locally retained files and checksums are recorded in data/reference/excerpts/manifest.json."
+}\n

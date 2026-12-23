@@ -1,12 +1,15 @@
-"""Tests for official knowledge base registry."""
+"""Tests for the registry using isolated, synthetic test-only reference fixtures."""
 
 from pathlib import Path
 
 from barekat_genomics.knowledge.registry import KnowledgeRegistry
-from barekat_genomics.pipeline.interpretation import generate_drug_recommendations, interpret_variants
+from barekat_genomics.pipeline.interpretation import (
+    generate_drug_recommendations,
+    interpret_variants,
+)
 from barekat_genomics.pipeline.variant_calling import CalledVariant, call_variants
 
-KNOWLEDGE_DIR = Path(__file__).resolve().parents[1] / "data" / "reference" / "knowledge"
+KNOWLEDGE_DIR = Path(__file__).resolve().parent / "fixtures" / "knowledge"
 
 
 class TestKnowledgeRegistry:
@@ -36,11 +39,11 @@ class TestKnowledgeRegistry:
         assert recs["warfarin"]["cpic_level"] == "A"
         assert "CPIC" in recs["warfarin"].get("sources", []) or "PharmGKB" in recs["warfarin"].get("sources", [])
 
-    def test_clinvar_drug_response_maps_to_pathogenic(self):
+    def test_clinvar_drug_response_remains_separate_from_pathogenicity(self):
         reg = KnowledgeRegistry(KNOWLEDGE_DIR)
         v = CalledVariant("chr10", 96521657, "C", "T", "SNP", 98.0, 40, "rs4244285")
         kb = reg.lookup(v)
         interpretations = interpret_variants([v])
         _, interp = interpretations[0]
         assert kb.clinical_significance == "drug_response"
-        assert interp.clinical_significance == "pathogenic"
+        assert interp.clinical_significance == "drug_response"

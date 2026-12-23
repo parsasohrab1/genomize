@@ -1,6 +1,5 @@
 """Tests for ML variant classifier pipeline."""
 
-import json
 from pathlib import Path
 
 import pytest
@@ -9,11 +8,10 @@ from barekat_genomics.ml.classifier import VariantClassifier
 from barekat_genomics.ml.dataset import build_labeled_dataset
 from barekat_genomics.ml.evaluation import evaluate_holdout
 from barekat_genomics.ml.features import FEATURE_NAMES, extract_features
-from barekat_genomics.ml.registry import ModelRegistry
 from barekat_genomics.ml.training import build_ensemble_model, train_variant_classifier
 from barekat_genomics.pipeline.variant_calling import CalledVariant
 
-KNOWLEDGE_DIR = Path(__file__).resolve().parents[1] / "data" / "reference" / "knowledge"
+KNOWLEDGE_DIR = Path(__file__).resolve().parent / "fixtures" / "knowledge"
 MODEL_DIR = Path(__file__).resolve().parents[1] / "data" / "models" / "test_run"
 
 
@@ -35,7 +33,7 @@ class TestFeatureEngineering:
         v = CalledVariant("chr10", 96521657, "C", "T", "SNP", 98.0, 40, "rs4244285")
         fv = extract_features(v, "CYP2C19")
         assert len(fv.to_list()) == len(FEATURE_NAMES)
-        assert len(FEATURE_NAMES) == 12
+        assert len(FEATURE_NAMES) == 11
 
     def test_cadd_sift_in_features(self):
         from barekat_genomics.knowledge.models import VariantKnowledge
@@ -49,14 +47,14 @@ class TestFeatureEngineering:
 
 class TestDataset:
     def test_labeled_dataset_has_both_classes(self):
-        X, y, ids = build_labeled_dataset(KNOWLEDGE_DIR)
+        _, y, ids = build_labeled_dataset(KNOWLEDGE_DIR)
         assert len(ids) >= 5
         assert set(y.tolist()) == {0, 1}
 
 
 class TestTraining:
     def test_holdout_metrics(self, trained_model):
-        trained, metrics, registry, _ = trained_model
+        _trained, metrics, registry, _ = trained_model
         assert metrics.precision >= 0.5
         assert metrics.recall >= 0.5
         assert registry.production_version == "v1"
@@ -73,7 +71,7 @@ class TestTraining:
 
 class TestClassifier:
     def test_predict_returns_version(self, trained_model, monkeypatch):
-        _, _, registry, model_dir = trained_model
+        _, _, _registry, model_dir = trained_model
         monkeypatch.setenv("MODEL_PATH", str(model_dir))
         from barekat_genomics.core.config import get_settings
 

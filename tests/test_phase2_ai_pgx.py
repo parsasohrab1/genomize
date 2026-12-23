@@ -8,12 +8,19 @@ import pytest
 from barekat_genomics.ml.dataset import load_anonymized_training
 from barekat_genomics.ml.explain import explain_prediction
 from barekat_genomics.ml.features import FEATURE_NAMES
-from barekat_genomics.ml.training import build_baseline_rf, build_ensemble_model, train_variant_classifier
-from barekat_genomics.pipeline.interpretation import generate_drug_recommendations, interpret_variants
+from barekat_genomics.ml.training import (
+    build_baseline_rf,
+    build_ensemble_model,
+    train_variant_classifier,
+)
+from barekat_genomics.pipeline.interpretation import (
+    generate_drug_recommendations,
+    interpret_variants,
+)
 from barekat_genomics.pipeline.report_builder import build_clinical_report
 from barekat_genomics.pipeline.variant_calling import CalledVariant, call_variants
 
-KNOWLEDGE_DIR = Path(__file__).resolve().parents[1] / "data" / "reference" / "knowledge"
+KNOWLEDGE_DIR = Path(__file__).resolve().parent / "fixtures" / "knowledge"
 TRAINING_CSV = Path(__file__).resolve().parents[1] / "data" / "training" / "anonymized_training.csv"
 
 
@@ -34,8 +41,10 @@ class TestPhase2Ensemble:
             version="v2",
             promote=True,
             augment=True,
-            training_csv=TRAINING_CSV if TRAINING_CSV.is_file() else None,
-            fine_tune=bool(TRAINING_CSV.is_file()),
+            # Synthetic PGx proxy rows are intentionally excluded from the
+            # pathogenicity model; only the ClinVar-reviewed fixture is used.
+            training_csv=None,
+            fine_tune=False,
             deep_tabular=True,
             compare_baseline=True,
             log_mlflow=False,

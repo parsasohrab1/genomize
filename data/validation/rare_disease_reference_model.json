@@ -1,0 +1,92 @@
+{
+  "created_at": "2026-12-23T07:35:02.459321+00:00",
+  "code_commit": "26a294d876339a1e7fa088393b074a1f62d51dfe",
+  "working_tree_dirty": false,
+  "model_type": "research_only_random_forest",
+  "target": "ClinVar pathogenic vs benign classification",
+  "label_source": "ClinVar expert-panel/practice-guideline GRCh38 excerpt",
+  "feature_sources": [
+    "ClinVar variant structure",
+    "ClinGen gene validity",
+    "HPO gene-phenotype associations"
+  ],
+  "features": [
+    "is_snv",
+    "is_deletion",
+    "is_duplication",
+    "is_insertion",
+    "is_indel",
+    "is_microsatellite",
+    "ref_length",
+    "alt_length",
+    "length_delta",
+    "chromosome_norm",
+    "clingen_rank",
+    "clingen_supported",
+    "hpo_term_count_log"
+  ],
+  "validation": "5-fold StratifiedGroupKFold; group=GeneSymbol; out-of-fold predictions",
+  "folds": [
+    {
+      "fold": 1,
+      "train_samples": 306,
+      "test_samples": 94,
+      "train_genes": 49,
+      "test_genes": 4,
+      "gene_overlap": 0
+    },
+    {
+      "fold": 2,
+      "train_samples": 362,
+      "test_samples": 38,
+      "train_genes": 49,
+      "test_genes": 4,
+      "gene_overlap": 0
+    },
+    {
+      "fold": 3,
+      "train_samples": 262,
+      "test_samples": 138,
+      "train_genes": 37,
+      "test_genes": 16,
+      "gene_overlap": 0
+    },
+    {
+      "fold": 4,
+      "train_samples": 350,
+      "test_samples": 50,
+      "train_genes": 41,
+      "test_genes": 12,
+      "gene_overlap": 0
+    },
+    {
+      "fold": 5,
+      "train_samples": 320,
+      "test_samples": 80,
+      "train_genes": 36,
+      "test_genes": 17,
+      "gene_overlap": 0
+    }
+  ],
+  "metrics": {
+    "samples": 400,
+    "genes": 53,
+    "pathogenic": 375,
+    "benign": 25,
+    "precision": 0.9631,
+    "recall": 0.8347,
+    "f1": 0.8943,
+    "accuracy": 0.815,
+    "balanced_accuracy": 0.6773,
+    "roc_auc": 0.695
+  },
+  "model_artifact": "artifacts/research_models/rare_disease_reference_baseline.pkl",
+  "model_sha256": "52e95da433162ecb4273e37020559e99fd3405dc4af840d1444eb5923dedd9d5",
+  "limitations": [
+    "The ClinVar excerpt is a 400-record curated subset, not the full release.",
+    "Only 53 genes are represented and class imbalance is substantial.",
+    "No patient-level cohort, sequencing QC variation, treatment outcome, or external clinical validation was used.",
+    "This model is not a clinical diagnostic classifier and is not promoted into the product runtime."
+  ],
+  "trl5_attained": false
+}
