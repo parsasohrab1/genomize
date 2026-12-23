@@ -122,7 +122,7 @@ COMPLIANCE_CHECKLIST: list[ComplianceItem] = [
         "Data protection impact assessment (DPIA)",
         "Data Protection Impact Assessment",
         "planned",
-        "Template in COMPLIANCE_CHECKLIST.md",
+        "Template in docs/operations/COMPLIANCE_CHECKLIST.md",
         "GDPR-like",
     ),
 ]

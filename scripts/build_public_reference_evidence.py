@@ -240,7 +240,8 @@ def main() -> int:
     out = ROOT / "data" / "validation" / "public_reference_run.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(evidence, indent=2), encoding="utf-8")
-    note = ROOT / "docs" / "PUBLIC_REFERENCE_EVIDENCE.md"
+    note = ROOT / "docs" / "validation" / "PUBLIC_REFERENCE_EVIDENCE.md"
+    note.parent.mkdir(parents=True, exist_ok=True)
     lines = [
         "# Public reference run",
         "",

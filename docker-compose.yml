@@ -20,7 +20,7 @@ services:
   worker:
     build:
       context: .
-      dockerfile: docker/bio/Dockerfile
+      dockerfile: infra/docker/bio/Dockerfile
     env_file: .env
     environment:
       PIPELINE_MODE: production
@@ -43,7 +43,7 @@ services:
   worker-urgent:
     build:
       context: .
-      dockerfile: docker/bio/Dockerfile
+      dockerfile: infra/docker/bio/Dockerfile
     env_file: .env
     environment:
       PIPELINE_MODE: production

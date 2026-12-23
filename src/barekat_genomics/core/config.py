@@ -6,6 +6,9 @@ from typing import Literal
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+DEFAULT_KUBERNETES_JOB_TEMPLATE = "infra/kubernetes/pipeline-job.yaml"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -76,7 +79,7 @@ class Settings(BaseSettings):
 
     # Kubernetes
     kubernetes_namespace: str = "barekat"
-    kubernetes_job_template: str = "k8s/pipeline-job.yaml"
+    kubernetes_job_template: str = DEFAULT_KUBERNETES_JOB_TEMPLATE
     kubernetes_worker_image: str = "genomize-worker:latest"
 
     # AWS Batch

@@ -7,11 +7,19 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from barekat_genomics.core.config import get_settings
+from barekat_genomics.core.config import DEFAULT_KUBERNETES_JOB_TEMPLATE, get_settings
 from barekat_genomics.models.pipeline import PipelineJob
 from barekat_genomics.models.sample import SequencingSample
 from barekat_genomics.pipeline.priority import resolve_celery_queue
 from barekat_genomics.pipeline.runners.base import PipelineRunner
+
+
+def _resolve_template_path(configured: str) -> Path:
+    path = Path(configured)
+    if path == Path("k8s/pipeline-job.yaml") and not path.exists():
+        # Existing local .env files may still contain the former default.
+        return Path(DEFAULT_KUBERNETES_JOB_TEMPLATE)
+    return path
 
 
 class KubernetesRunner(PipelineRunner):
@@ -19,7 +27,7 @@ class KubernetesRunner(PipelineRunner):
 
     def submit(self, job: PipelineJob, sample: SequencingSample) -> str | None:
         settings = get_settings()
-        template_path = Path(settings.kubernetes_job_template)
+        template_path = _resolve_template_path(settings.kubernetes_job_template)
         if not template_path.exists():
             raise FileNotFoundError(f"K8s template not found: {template_path}")
 
