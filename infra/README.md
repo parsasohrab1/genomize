@@ -23,4 +23,6 @@ Run Compose commands from the repository root. The default application Dockerfil
 
 The local staging MinIO container is built from the pinned [upstream source release](https://github.com/minio/minio/releases/tag/RELEASE.2025-10-15T17-29-55Z), rather than pulling the unavailable floating `minio/minio:latest` image. The upstream community repository is archived; this staging-only configuration is not a recommendation to deploy it as a new production object store. See the [architecture guide](../docs/architecture/INFRASTRUCTURE.md) and [operator guide](../docs/operations/OPERATOR_GUIDE.md) for deployment instructions.
 
+The application and Alembic explicitly normalize legacy driverless PostgreSQL URLs to the installed `psycopg2` driver. Existing `postgresql://` environment values still work; new staging configurations specify `postgresql+psycopg2://` directly.
+
 If an existing local environment still contains the previous Kubernetes template location, update the setting to `KUBERNETES_JOB_TEMPLATE=infra/kubernetes/pipeline-job.yaml`. The runner also recognizes the previous default when no file exists there.
