@@ -5,12 +5,12 @@ from types import SimpleNamespace as Record
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from barekat_genomics.core.review import REPORT_STATUS_PENDING_FINAL, VARIANT_REVIEW_APPROVED
+from barekat_genomics.core.review import REPORT_STATUS_COMPLETED, REPORT_STATUS_PENDING_FINAL, VARIANT_REVIEW_APPROVED
 from barekat_genomics.models.patient import Patient
 from barekat_genomics.models.pipeline import PipelineJob
 from barekat_genomics.models.report import GenomicReport
 from barekat_genomics.models.sample import SequencingSample
-from uuid import UUID
+from barekat_genomics.models.user import User
 from barekat_genomics.models.variant import Variant, VariantAnnotation
 from barekat_genomics.services.pipeline_service import PipelineService
 from barekat_genomics.services.report_service import ReportService
@@ -54,11 +54,23 @@ def test_three_runs_are_independent(db_session, sample, monkeypatch):
     for report, expected in zip(rows, ("one", "two", "three")):
         assert [v["gene"] for v in reports._variants_for_report(report)] == [expected]
         assert [a.gene for _, a in reviews.get_pending_variants(report.id)] == [expected]
-    reviewer = UUID(int=1)
+    reviewer_user = User(email="review@example.test", hashed_password="unused", full_name="Review")
+    db.add(reviewer_user)
+    db.flush()
+    reviewer = reviewer_user.id
     ann = reviews.get_pending_variants(rows[0].id)[0][1]
     assert reviews.review_variant(rows[1].id, ann.id, reviewer, VARIANT_REVIEW_APPROVED) is None
     assert reviews.review_variant(rows[0].id, ann.id, reviewer, VARIANT_REVIEW_APPROVED)
     assert [reviews.pending_variant_count(r.id) for r in rows] == [0, 1, 1]
+    # One finalized run, one newer finalized run and a third pending run.
+    other = reviews.get_pending_variants(rows[1].id)[0][1]
+    assert reviews.review_variant(rows[1].id, other.id, reviewer, VARIANT_REVIEW_APPROVED)
+    rows[0].status = rows[1].status = REPORT_STATUS_COMPLETED
+    db.commit()
+    monkeypatch.setattr(reports, "get_clinical_content", lambda report: None)
+    export = reports.export_for_ehr(sample.patient_id)
+    assert export.report_id == rows[1].id
+    assert [v.id for v in export.variants] == [other.variant_id]
 
 
 def test_duplicate_rolls_back_whole_result(db_session, sample, monkeypatch):
@@ -81,7 +93,10 @@ def test_legacy_is_not_rebuilt_or_approved(db_session, sample):
     report = GenomicReport(patient_id=sample.patient_id, pipeline_job_id=job.id, status=REPORT_STATUS_PENDING_FINAL)
     db.add(report)
     db.commit()
-    assert ReportService(db).approve_report(report.id, UUID(int=1)) is None
+    reviewer = User(email="review@example.test", hashed_password="unused", full_name="Review")
+    db.add(reviewer)
+    db.flush()
+    assert ReportService(db).approve_report(report.id, reviewer.id) is None
     assert not ReviewService(db).has_scoped_results(report)
     assert ReportService(db)._variants_for_report(report) == []
     with pytest.raises(ValueError, match="reconciliation"):
