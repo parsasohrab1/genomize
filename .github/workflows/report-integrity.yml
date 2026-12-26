@@ -44,6 +44,6 @@ jobs:
           if alembic downgrade 009 >rollback.log 2>&1; then exit 1; fi
           grep 'Cannot discard report history' rollback.log
           alembic current
-      - name: Run job isolation tests
+      - name: Run execution isolation and report revision tests
         if: success() || failure()
         run: python -m pytest -q -o addopts= tests/test_job_integrity.py tests/test_report_versions.py

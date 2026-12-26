@@ -72,3 +72,20 @@ def test_invalid_snapshot_blocks_output(db_session, approved):
         service.generate_pdf(approved.id)
     with pytest.raises(UnresolvedReportError):
         service.export_for_ehr(approved.patient_id)
+
+
+def test_revision_api(client, approved):
+    from barekat_genomics.api.deps import CurrentUser, get_current_user
+
+    actor = CurrentUser(approved.approved_by, "approver@example.test", "admin", "Reviewer")
+    client.app.dependency_overrides[get_current_user] = lambda: actor
+    endpoint = f"/api/v1/reports/{approved.id}/revisions"
+    assert client.post(endpoint, json={"summary": "Correction", "reason": " "}).status_code == 422
+    body = {"summary": "Correction", "reason": "Typo"}
+    response = client.post(endpoint, json=body)
+    assert response.status_code == 201, response.text
+    data = response.json()
+    assert data["previous_report_id"] == str(approved.id)
+    assert data["revision"] == 2 and data["status"] == REPORT_STATUS_PENDING_FINAL
+    assert client.post(endpoint, json=body).status_code == 409
+    assert client.get(f"/api/v1/reports/{approved.id}").json()["summary"] == "First"
