@@ -5,12 +5,12 @@ from types import SimpleNamespace as Record
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from barekat_genomics.core.review import VARIANT_REVIEW_APPROVED
+from barekat_genomics.core.review import REPORT_STATUS_PENDING_FINAL, VARIANT_REVIEW_APPROVED
 from barekat_genomics.models.patient import Patient
 from barekat_genomics.models.pipeline import PipelineJob
 from barekat_genomics.models.report import GenomicReport
 from barekat_genomics.models.sample import SequencingSample
-from barekat_genomics.models.user import User
+from uuid import UUID
 from barekat_genomics.models.variant import Variant, VariantAnnotation
 from barekat_genomics.services.pipeline_service import PipelineService
 from barekat_genomics.services.report_service import ReportService
@@ -54,7 +54,7 @@ def test_three_runs_are_independent(db_session, sample, monkeypatch):
     for report, expected in zip(rows, ("one", "two", "three")):
         assert [v["gene"] for v in reports._variants_for_report(report)] == [expected]
         assert [a.gene for _, a in reviews.get_pending_variants(report.id)] == [expected]
-    reviewer = db.query(User).first().id
+    reviewer = UUID(int=1)
     ann = reviews.get_pending_variants(rows[0].id)[0][1]
     assert reviews.review_variant(rows[1].id, ann.id, reviewer, VARIANT_REVIEW_APPROVED) is None
     assert reviews.review_variant(rows[0].id, ann.id, reviewer, VARIANT_REVIEW_APPROVED)
@@ -68,6 +68,7 @@ def test_duplicate_rolls_back_whole_result(db_session, sample, monkeypatch):
                         lambda *args, **kwargs: result)
     with pytest.raises(IntegrityError):
         PipelineService(db_session).start_pipeline(sample.id, async_mode=False)
+    assert db_session.query(PipelineJob).one().status == "failed"
     for model in (Variant, VariantAnnotation, GenomicReport):
         assert db_session.query(model).count() == 0
 
@@ -77,9 +78,10 @@ def test_legacy_is_not_rebuilt_or_approved(db_session, sample):
     job = PipelineJob(sample_id=sample.id, results_scoped=False)
     db.add(job)
     db.flush()
-    report = GenomicReport(patient_id=sample.patient_id, pipeline_job_id=job.id)
+    report = GenomicReport(patient_id=sample.patient_id, pipeline_job_id=job.id, status=REPORT_STATUS_PENDING_FINAL)
     db.add(report)
     db.commit()
+    assert ReportService(db).approve_report(report.id, UUID(int=1)) is None
     assert not ReviewService(db).has_scoped_results(report)
     assert ReportService(db)._variants_for_report(report) == []
     with pytest.raises(ValueError, match="reconciliation"):

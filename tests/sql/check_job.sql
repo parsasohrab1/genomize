@@ -8,7 +8,7 @@ BEGIN
         OR (SELECT count(*) FROM pipeline_jobs WHERE NOT results_scoped) <> 4 THEN
         RAISE EXCEPTION 'legacy data changed';
     END IF;
-    INSERT INTO pipeline_jobs (id, sample_id, results_scoped) VALUES (job, a, true);
+    INSERT INTO pipeline_jobs (id, sample_id, results_scoped, priority, backend) VALUES (job, a, true, 'normal', 'celery');
     INSERT INTO variants (id, sample_id, pipeline_job_id, chromosome, position, ref_allele, alt_allele, variant_type)
     VALUES (gen_random_uuid(), a, job, '1', 42, 'A', 'G', 'SNP');
     BEGIN

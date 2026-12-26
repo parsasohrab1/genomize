@@ -28,7 +28,11 @@ class ReviewService:
     def list_review_queue(self, skip: int = 0, limit: int = 50) -> list[GenomicReport]:
         return (
             self.db.query(GenomicReport)
-            .filter(GenomicReport.status == REPORT_STATUS_PENDING_GENETIC)
+            .join(PipelineJob, PipelineJob.id == GenomicReport.pipeline_job_id)
+            .filter(
+                GenomicReport.status == REPORT_STATUS_PENDING_GENETIC,
+                PipelineJob.results_scoped.is_(True),
+            )
             .order_by(GenomicReport.created_at.asc())
             .offset(skip)
             .limit(limit)

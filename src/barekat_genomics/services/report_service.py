@@ -18,6 +18,10 @@ from barekat_genomics.services.pdf_service import compute_report_signature, gene
 from barekat_genomics.services.review_service import ReviewService
 
 
+class UnresolvedReportError(ValueError):
+    """The report lacks both a snapshot and attributable results."""
+
+
 class ReportService:
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -31,7 +35,7 @@ class ReportService:
             return validate_clinical_content(report.clinical_content)
 
         if not self.review.has_scoped_results(report):
-            raise ValueError("Report requires historical result reconciliation")
+            raise UnresolvedReportError("Report requires historical result reconciliation")
         patient = self.db.query(Patient).filter(Patient.id == report.patient_id).first()
         variants_data = self._variants_for_report(report, for_clinician=report.status == REPORT_STATUS_COMPLETED)
         content = rebuild_clinical_content_from_db(
@@ -234,11 +238,12 @@ class ReportService:
 
         variants = []
         clinical = None
-        if latest_report and self.review.has_scoped_results(latest_report):
+        scoped = latest_report is not None and self.review.has_scoped_results(latest_report)
+        if latest_report and scoped:
             variants = self.get_patient_variants(
                 patient_id, role=Role.CLINICIAN.value, pipeline_job_id=latest_report.pipeline_job_id
             )
-        if latest_report and (latest_report.clinical_content or self.review.has_scoped_results(latest_report)):
+        if latest_report and (latest_report.clinical_content or scoped):
             clinical = self.get_clinical_content(latest_report)
 
         return EHRVariantExport(

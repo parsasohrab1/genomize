@@ -277,6 +277,11 @@ class PipelineService:
                 self.db.commit()
             except Exception:
                 self.db.rollback()
+                job.status = "failed"
+                job.error_message = "Result transaction failed"
+                job.completed_at = datetime.now(timezone.utc)
+                self.db.commit()
+                outcome["status"] = "failed"
                 raise
             outcome["status"] = "completed"
             outcome["variant_count"] = len(result.variants)
