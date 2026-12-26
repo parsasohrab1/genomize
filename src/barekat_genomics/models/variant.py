@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import ForeignKeyConstraint, UniqueConstraint, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -12,6 +12,19 @@ from barekat_genomics.core.database import Base
 
 class Variant(Base):
     __tablename__ = "variants"
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["pipeline_job_id", "sample_id"], ["pipeline_jobs.id", "pipeline_jobs.sample_id"],
+            name="fk_variant_job_sample",
+        ),
+        UniqueConstraint(
+            "pipeline_job_id", "chromosome", "position", "ref_allele", "alt_allele",
+            name="uq_variant_job_allele",
+        ),
+    )
+    # NULL preserves pre-009 rows whose original execution cannot be proven.
+    pipeline_job_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     sample_id: Mapped[uuid.UUID] = mapped_column(

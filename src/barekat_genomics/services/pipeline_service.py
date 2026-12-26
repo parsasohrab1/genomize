@@ -118,6 +118,9 @@ class PipelineService:
 
         log = structlog.get_logger(__name__)
 
+        if not job.results_scoped:
+            raise ValueError("Create a new job for pre-009 samples")
+
         def on_stage(stage: str) -> None:
             job.stage = stage
             job.status = "running"
@@ -203,74 +206,83 @@ class PipelineService:
                 outcome["status"] = "failed"
                 return
 
-            needs_genetic_review = False
-            for called, interp in result.interpretations:
-                requires_review = interp.ml_score > ML_REVIEW_THRESHOLD
-                if requires_review:
-                    needs_genetic_review = True
+            try:
+                needs_genetic_review = False
+                for called, interp in result.interpretations:
+                    requires_review = interp.ml_score > ML_REVIEW_THRESHOLD
+                    if requires_review:
+                        needs_genetic_review = True
 
-                variant = Variant(
-                    sample_id=sample.id,
-                    chromosome=called.chromosome,
-                    position=called.position,
-                    ref_allele=called.ref_allele,
-                    alt_allele=called.alt_allele,
-                    variant_type=called.variant_type,
-                    quality_score=called.quality_score,
-                    depth=called.depth,
-                    rs_id=called.rs_id,
+                    variant = Variant(
+                        pipeline_job_id=job.id,
+                        sample_id=sample.id,
+                        chromosome=called.chromosome,
+                        position=called.position,
+                        ref_allele=called.ref_allele,
+                        alt_allele=called.alt_allele,
+                        variant_type=called.variant_type,
+                        quality_score=called.quality_score,
+                        depth=called.depth,
+                        rs_id=called.rs_id,
+                    )
+                    self.db.add(variant)
+                    self.db.flush()
+
+                    annotation = VariantAnnotation(
+                        variant_id=variant.id,
+                        gene=interp.gene,
+                        consequence=interp.consequence,
+                        clinical_significance=interp.clinical_significance,
+                        pharmacogenomic_effect=interp.pharmacogenomic_effect,
+                        priority_score=interp.priority_score,
+                        ml_score=interp.ml_score,
+                        ml_confidence=interp.ml_confidence,
+                        interpretation=interp.interpretation,
+                        requires_genetic_review=requires_review,
+                        review_status=VARIANT_REVIEW_PENDING if requires_review else VARIANT_REVIEW_APPROVED,
+                    )
+                    self.db.add(annotation)
+
+                job.stage = "interpretation"
+
+                report_status = (
+                    REPORT_STATUS_PENDING_GENETIC if needs_genetic_review else REPORT_STATUS_PENDING_FINAL
                 )
-                self.db.add(variant)
-                self.db.flush()
-
-                annotation = VariantAnnotation(
-                    variant_id=variant.id,
-                    gene=interp.gene,
-                    consequence=interp.consequence,
-                    clinical_significance=interp.clinical_significance,
-                    pharmacogenomic_effect=interp.pharmacogenomic_effect,
-                    priority_score=interp.priority_score,
-                    ml_score=interp.ml_score,
-                    ml_confidence=interp.ml_confidence,
-                    interpretation=interp.interpretation,
-                    requires_genetic_review=requires_review,
-                    review_status=VARIANT_REVIEW_PENDING if requires_review else VARIANT_REVIEW_APPROVED,
+                report = GenomicReport(
+                    patient_id=sample.patient_id,
+                    pipeline_job_id=job.id,
+                    report_type=MODULE_REPORT_TYPE.get(job.module, "pharmacogenomic"),
+                    status=report_status,
+                    summary=result.report_summary,
+                    drug_recommendations=result.drug_recommendations,
+                    clinical_content=result.clinical_content,
+                    variant_summary={
+                        "total_variants": len(result.variants),
+                        "high_priority": sum(
+                            1 for _, i in result.interpretations if i.ml_score > ML_REVIEW_THRESHOLD
+                        ),
+                        "pending_genetic_review": sum(
+                            1 for _, i in result.interpretations if i.ml_score > ML_REVIEW_THRESHOLD
+                        ),
+                        "module": job.module,
+                        "module_actionable": (result.module_analysis or {}).get("actionable_count", 0),
+                    },
                 )
-                self.db.add(annotation)
+                self.db.add(report)
 
-            job.stage = "interpretation"
-            self.db.commit()
-
-            report_status = (
-                REPORT_STATUS_PENDING_GENETIC if needs_genetic_review else REPORT_STATUS_PENDING_FINAL
-            )
-            report = GenomicReport(
-                patient_id=sample.patient_id,
-                pipeline_job_id=job.id,
-                report_type=MODULE_REPORT_TYPE.get(job.module, "pharmacogenomic"),
-                status=report_status,
-                summary=result.report_summary,
-                drug_recommendations=result.drug_recommendations,
-                clinical_content=result.clinical_content,
-                variant_summary={
-                    "total_variants": len(result.variants),
-                    "high_priority": sum(
-                        1 for _, i in result.interpretations if i.ml_score > ML_REVIEW_THRESHOLD
-                    ),
-                    "pending_genetic_review": sum(
-                        1 for _, i in result.interpretations if i.ml_score > ML_REVIEW_THRESHOLD
-                    ),
-                    "module": job.module,
-                    "module_actionable": (result.module_analysis or {}).get("actionable_count", 0),
-                },
-            )
-            self.db.add(report)
-
-            sample.status = "processed"
-            job.status = "completed"
-            job.stage = "done"
-            job.completed_at = datetime.now(timezone.utc)
-            self.db.commit()
+                sample.status = "processed"
+                job.status = "completed"
+                job.stage = "done"
+                job.completed_at = datetime.now(timezone.utc)
+                self.db.commit()
+            except Exception:
+                self.db.rollback()
+                job.status = "failed"
+                job.error_message = "Result transaction failed"
+                job.completed_at = datetime.now(timezone.utc)
+                self.db.commit()
+                outcome["status"] = "failed"
+                raise
             outcome["status"] = "completed"
             outcome["variant_count"] = len(result.variants)
 

@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 from barekat_genomics.core.rbac import Role, is_physician_role, is_privileged_role
 from barekat_genomics.core.review import REPORT_STATUS_COMPLETED, REPORT_STATUS_PENDING_FINAL
 from barekat_genomics.models.patient import Patient
-from barekat_genomics.models.pipeline import PipelineJob
 from barekat_genomics.models.report import GenomicReport
 from barekat_genomics.models.sample import SequencingSample
 from barekat_genomics.models.user import User
@@ -17,6 +16,10 @@ from barekat_genomics.pipeline.report_builder import rebuild_clinical_content_fr
 from barekat_genomics.schemas import EHRVariantExport, VariantAnnotationResponse, VariantWithAnnotation
 from barekat_genomics.services.pdf_service import compute_report_signature, generate_clinical_pdf
 from barekat_genomics.services.review_service import ReviewService
+
+
+class UnresolvedReportError(ValueError):
+    """The report lacks both a snapshot and attributable results."""
 
 
 class ReportService:
@@ -28,9 +31,11 @@ class ReportService:
         return self.db.query(GenomicReport).filter(GenomicReport.id == report_id).first()
 
     def get_clinical_content(self, report: GenomicReport, *, refresh: bool = False) -> dict:
-        if report.clinical_content and not refresh:
+        if report.clinical_content and (not refresh or report.status == REPORT_STATUS_COMPLETED):
             return validate_clinical_content(report.clinical_content)
 
+        if not self.review.has_scoped_results(report):
+            raise UnresolvedReportError("Report requires historical result reconciliation")
         patient = self.db.query(Patient).filter(Patient.id == report.patient_id).first()
         variants_data = self._variants_for_report(report, for_clinician=report.status == REPORT_STATUS_COMPLETED)
         content = rebuild_clinical_content_from_db(
@@ -38,14 +43,7 @@ class ReportService:
             report.drug_recommendations,
             patient_external_id=patient.external_id if patient else None,
         )
-        content = validate_clinical_content(content)
-        if report.status != REPORT_STATUS_COMPLETED:
-            return content
-
-        report.clinical_content = content
-        self.db.commit()
-        self.db.refresh(report)
-        return content
+        return validate_clinical_content(content)
 
     def _variants_for_report(
         self,
@@ -59,12 +57,9 @@ class ReportService:
             .join(SequencingSample, SequencingSample.id == Variant.sample_id)
             .filter(SequencingSample.patient_id == report.patient_id)
         )
-        if report.pipeline_job_id:
-            job = self.db.query(PipelineJob).filter(PipelineJob.id == report.pipeline_job_id).first()
-            if job:
-                query = query.filter(Variant.sample_id == job.sample_id)
-
-        rows = query.all()
+        if not self.review.has_scoped_results(report):
+            return []
+        rows = query.filter(Variant.pipeline_job_id == report.pipeline_job_id).all()
         result = []
         for v, ann in rows:
             if for_clinician and ann.requires_genetic_review and ann.review_status == "rejected":
@@ -132,7 +127,7 @@ class ReportService:
         report = self.get_report(report_id)
         if not report:
             return None
-        if report.status != REPORT_STATUS_PENDING_FINAL:
+        if report.status != REPORT_STATUS_PENDING_FINAL or not self.review.has_scoped_results(report):
             return None
         if self.review.pending_variant_count(report_id) > 0:
             return None
@@ -161,7 +156,7 @@ class ReportService:
             raise ValueError("Report not found")
 
         patient = self.db.query(Patient).filter(Patient.id == report.patient_id).first()
-        content = self.get_clinical_content(report, refresh=report.status == REPORT_STATUS_COMPLETED)
+        content = self.get_clinical_content(report, refresh=False)
         approver = None
         if report.approved_by:
             approver = self.db.query(User).filter(User.id == report.approved_by).first()
@@ -192,10 +187,16 @@ class ReportService:
         patient_id: uuid.UUID,
         *,
         role: str | None = None,
+        pipeline_job_id: uuid.UUID | None = None,
     ) -> list[VariantWithAnnotation]:
         samples = self.db.query(SequencingSample).filter(SequencingSample.patient_id == patient_id).all()
         sample_ids = [s.id for s in samples]
-        variants = self.db.query(Variant).filter(Variant.sample_id.in_(sample_ids)).all()
+        query = self.db.query(Variant).filter(
+            Variant.sample_id.in_(sample_ids), Variant.pipeline_job_id.isnot(None)
+        )
+        if pipeline_job_id is not None:
+            query = query.filter(Variant.pipeline_job_id == pipeline_job_id)
+        variants = query.all()
 
         result = []
         for v in variants:
@@ -228,7 +229,6 @@ class ReportService:
         if not patient:
             return None
 
-        variants = self.get_patient_variants(patient_id, role=Role.CLINICIAN.value)
         latest_report = (
             self.db.query(GenomicReport)
             .filter(GenomicReport.patient_id == patient_id, GenomicReport.status == REPORT_STATUS_COMPLETED)
@@ -236,8 +236,14 @@ class ReportService:
             .first()
         )
 
+        variants = []
         clinical = None
-        if latest_report:
+        scoped = latest_report is not None and self.review.has_scoped_results(latest_report)
+        if latest_report and scoped:
+            variants = self.get_patient_variants(
+                patient_id, role=Role.CLINICIAN.value, pipeline_job_id=latest_report.pipeline_job_id
+            )
+        if latest_report and (latest_report.clinical_content or scoped):
             clinical = self.get_clinical_content(latest_report)
 
         return EHRVariantExport(

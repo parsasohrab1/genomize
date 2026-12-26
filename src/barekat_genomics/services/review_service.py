@@ -28,16 +28,34 @@ class ReviewService:
     def list_review_queue(self, skip: int = 0, limit: int = 50) -> list[GenomicReport]:
         return (
             self.db.query(GenomicReport)
-            .filter(GenomicReport.status == REPORT_STATUS_PENDING_GENETIC)
+            .join(PipelineJob, PipelineJob.id == GenomicReport.pipeline_job_id)
+            .filter(
+                GenomicReport.status == REPORT_STATUS_PENDING_GENETIC,
+                PipelineJob.results_scoped.is_(True),
+            )
             .order_by(GenomicReport.created_at.asc())
             .offset(skip)
             .limit(limit)
             .all()
         )
 
+    def has_scoped_results(self, report: GenomicReport) -> bool:
+        if report.pipeline_job_id is None:
+            return False
+        return (
+            self.db.query(PipelineJob.id)
+            .join(SequencingSample, SequencingSample.id == PipelineJob.sample_id)
+            .filter(
+                PipelineJob.id == report.pipeline_job_id,
+                PipelineJob.results_scoped.is_(True),
+                SequencingSample.patient_id == report.patient_id,
+            )
+            .first() is not None
+        )
+
     def get_pending_variants(self, report_id: uuid.UUID) -> list[tuple[Variant, VariantAnnotation]]:
         report = self.db.query(GenomicReport).filter(GenomicReport.id == report_id).first()
-        if not report:
+        if not report or not self.has_scoped_results(report):
             return []
         query = (
             self.db.query(Variant, VariantAnnotation)
@@ -48,11 +66,7 @@ class ReviewService:
                 VariantAnnotation.requires_genetic_review.is_(True),
             )
         )
-        if report.pipeline_job_id:
-            job = self.db.query(PipelineJob).filter(PipelineJob.id == report.pipeline_job_id).first()
-            if job:
-                query = query.filter(Variant.sample_id == job.sample_id)
-        return query.all()
+        return query.filter(Variant.pipeline_job_id == report.pipeline_job_id).all()
 
     def review_variant(
         self,
@@ -77,12 +91,11 @@ class ReviewService:
         ann.reviewed_by = reviewer_id
         ann.reviewed_at = datetime.now(timezone.utc)
         ann.review_notes = notes
-        self.db.commit()
-        self.db.refresh(ann)
+        self.db.flush()
 
         if self.all_variants_reviewed(report_id):
             report.status = REPORT_STATUS_PENDING_FINAL
-            self.db.commit()
+        self.db.commit()
         return ann
 
     def all_variants_reviewed(self, report_id: uuid.UUID) -> bool:
@@ -97,14 +110,17 @@ class ReviewService:
         return report.status == REPORT_STATUS_COMPLETED
 
     def clinician_may_view_variant(self, ann: VariantAnnotation, patient_id: uuid.UUID) -> bool:
-        if not ann.requires_genetic_review:
-            return True
-        if ann.review_status != VARIANT_REVIEW_APPROVED:
+        if ann.requires_genetic_review and ann.review_status != VARIANT_REVIEW_APPROVED:
             return False
-        latest = (
-            self.db.query(GenomicReport)
-            .filter(GenomicReport.patient_id == patient_id)
-            .order_by(GenomicReport.created_at.desc())
-            .first()
+        job_id = ann.variant.pipeline_job_id
+        if job_id is None:
+            return False
+        return (
+            self.db.query(GenomicReport.id)
+            .filter(
+                GenomicReport.patient_id == patient_id,
+                GenomicReport.pipeline_job_id == job_id,
+                GenomicReport.status == REPORT_STATUS_COMPLETED,
+            )
+            .first() is not None
         )
-        return latest is not None and latest.status == REPORT_STATUS_COMPLETED

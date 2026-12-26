@@ -27,7 +27,7 @@ from barekat_genomics.schemas import (
     VariantWithAnnotation,
 )
 from barekat_genomics.services.patient_service import PatientService
-from barekat_genomics.services.report_service import ReportService
+from barekat_genomics.services.report_service import ReportService, UnresolvedReportError
 from barekat_genomics.services.review_service import ReviewService
 
 router = APIRouter(prefix="/reports")
@@ -213,6 +213,8 @@ def download_report_pdf(
         raise HTTPException(status_code=403, detail="The report has not been approved yet")
     try:
         pdf_bytes = service.generate_pdf(report_id)
+    except UnresolvedReportError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except RuntimeError as e:
         raise HTTPException(status_code=500, detail=str(e))
     log_audit_event(
@@ -249,7 +251,10 @@ def get_report(
         assert_patient_access(user, patient)
     if is_physician_role(user.role) and not ReviewService(db).clinician_may_view_report(report):
         raise HTTPException(status_code=403, detail="The report has not been approved yet")
-    service.get_clinical_content(report)
+    try:
+        service.get_clinical_content(report)
+    except UnresolvedReportError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     log_audit_event(
         db,
         user_id=str(user.id),
