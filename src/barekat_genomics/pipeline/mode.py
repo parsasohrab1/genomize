@@ -24,6 +24,16 @@ def is_production_pipeline() -> bool:
     return len(missing_production_tools()) == 0
 
 
+def checked_production_mode() -> bool:
+    """Keep availability queries boolean, but never silently downgrade execution."""
+    settings = get_settings()
+    if settings.pipeline_mode == "production" and not is_production_pipeline():
+        raise RuntimeError("Production tools unavailable. Simulation fallback disabled.")
+    if settings.app_env == "production" and settings.pipeline_mode != "production":
+        raise RuntimeError("Production deployment cannot execute simulated jobs")
+    return settings.pipeline_mode == "production"
+
+
 def assert_production_ready(genome_build: str | None = None) -> None:
     """Block the start of a production Job if tools or the reference are missing."""
     from barekat_genomics.pipeline.reference import validate_reference_bundle

@@ -321,6 +321,7 @@ class ReportResponse(BaseModel):
 
 # --- EHR Integration ---
 class EHRVariantExport(BaseModel):
+    execution_mode: str | None = None
     patient_ehr_id: str
     report_id: UUID | None = None
     issued_at: datetime | None = None

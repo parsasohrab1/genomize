@@ -116,6 +116,7 @@ def generate_clinical_pdf(
     approved_at: datetime | None,
     approver_name: str | None,
     digital_signature: str | None,
+    execution_mode: str | None = None,
     revision: int = 1,
     summary: str | None = None,
 ) -> bytes:
@@ -144,6 +145,10 @@ def generate_clinical_pdf(
     )
     status_fa = "Final" if report_status == "completed" else "Pending approval"
     pdf.cell(0, 7, _shape_persian(f"Status: {status_fa}"), ln=True, align="R")
+    if execution_mode == "simulated":
+        _multi_line(pdf, "SIMULATED DATA - NOT FOR CLINICAL USE", size=12)
+    elif execution_mode != "production":
+        _multi_line(pdf, "Execution mode unverified", size=10)
     _multi_line(pdf, f"Revision: {revision}", size=10)
     if summary:
         _multi_line(pdf, summary, size=10)

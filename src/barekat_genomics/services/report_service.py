@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from barekat_genomics.core.config import get_settings
 from barekat_genomics.core.rbac import Role, is_physician_role, is_privileged_role
 from barekat_genomics.core.review import REPORT_STATUS_COMPLETED, REPORT_STATUS_PENDING_FINAL
 from barekat_genomics.models.patient import Patient
@@ -23,6 +24,10 @@ from barekat_genomics.services.review_service import ReviewService
 from barekat_genomics.services.report_snapshot import (
     UnresolvedReportError, approval_mac, utc_text, verify_snapshot,
 )
+
+
+def _report_mode(report: GenomicReport) -> str | None:
+    return ((report.variant_summary or {}).get("execution") or {}).get("mode")
 
 
 class ReportService:
@@ -166,6 +171,8 @@ class ReportService:
             return None
         if report.status != REPORT_STATUS_PENDING_FINAL or not self.review.has_scoped_results(report):
             return None
+        if get_settings().app_env == "production" and _report_mode(report) != "production":
+            raise UnresolvedReportError("Production approval requires confirmed production results")
         if self.review.pending_variant_count(report_id) > 0:
             return None
 
@@ -232,7 +239,7 @@ class ReportService:
             created_at=report.created_at,
             approved_at=report.approved_at,
             approver_name=snapshot.get("approver_name") or (approver.full_name if approver else None),
-            revision=report.revision, summary=report.summary,
+            execution_mode=_report_mode(report), revision=report.revision, summary=report.summary,
             digital_signature=digital_sig,
         )
 
@@ -299,11 +306,14 @@ class ReportService:
             .first()
         )
 
+        mode = _report_mode(latest_report) if latest_report else None
+        if latest_report and get_settings().app_env == "production" and mode != "production":
+            raise UnresolvedReportError("Production export requires confirmed production results")
         if latest_report and latest_report.approval_snapshot is not None:
             verify_snapshot(latest_report)
             snap = latest_report.approval_snapshot
             return EHRVariantExport(
-                patient_ehr_id=snap["ehr_id"], report_id=latest_report.id,
+                execution_mode=mode, patient_ehr_id=snap["ehr_id"], report_id=latest_report.id,
                 issued_at=latest_report.finalized_at, variants=snap["variants"],
                 drug_recommendations=latest_report.drug_recommendations,
                 report_summary=latest_report.summary, clinical_content=latest_report.clinical_content,
@@ -319,7 +329,7 @@ class ReportService:
             clinical = self.get_clinical_content(latest_report)
 
         return EHRVariantExport(
-            patient_ehr_id=patient.ehr_patient_id or patient.external_id,
+            execution_mode=mode, patient_ehr_id=patient.ehr_patient_id or patient.external_id,
             report_id=latest_report.id if latest_report else None,
             issued_at=latest_report.finalized_at or latest_report.approved_at if latest_report else None,
             variants=variants,

@@ -47,7 +47,9 @@ def analyze_module(
     module = get_module(module_id)
 
     if module_id == "tumor_normal":
-        return _analyze_tumor_normal(module, interpretations, normal_interpretations or [])
+        if normal_interpretations is None:
+            raise ValueError("Missing paired result")
+        return _analyze_tumor_normal(module, interpretations, normal_interpretations)
     if module_id == "prs":
         return _analyze_prs(module, interpretations, patient_label)
     if module_id in ("pharmacogenomics", "pgx_panel"):
