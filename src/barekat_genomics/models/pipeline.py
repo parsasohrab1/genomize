@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, UniqueConstraint, DateTime, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -12,6 +12,11 @@ from barekat_genomics.core.database import Base
 
 class PipelineJob(Base):
     __tablename__ = "pipeline_jobs"
+
+    __table_args__ = (
+        UniqueConstraint("id", "sample_id", name="uq_job_sample"),
+    )
+    results_scoped: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     sample_id: Mapped[uuid.UUID] = mapped_column(
