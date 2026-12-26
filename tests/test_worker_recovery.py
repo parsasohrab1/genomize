@@ -7,6 +7,7 @@ from unittest.mock import Mock
 import pytest
 
 from barekat_genomics.models.patient import Patient
+from barekat_genomics.services.organization_service import OrganizationService
 from barekat_genomics.models.report import GenomicReport
 from barekat_genomics.models.sample import SequencingSample
 from barekat_genomics.services import delivery
@@ -16,7 +17,7 @@ from barekat_genomics.tasks.pipeline_tasks import execute_delivery
 
 @pytest.fixture
 def submitted(db_session, monkeypatch):
-    patient = Patient(external_id="delivery")
+    patient = Patient(organization_id=OrganizationService(db_session).ensure_default().id, external_id="delivery")
     db_session.add(patient)
     db_session.flush()
     sample = SequencingSample(patient_id=patient.id, sample_id="fixture", storage_path="fake", file_type="VCF")

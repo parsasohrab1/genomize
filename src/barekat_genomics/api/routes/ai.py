@@ -5,6 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from barekat_genomics.api.scope import clinical_scope
 from barekat_genomics.api.deps import CurrentUser, assert_patient_access, get_current_user
 from barekat_genomics.core.audit import log_audit_event
 from barekat_genomics.core.database import get_db
@@ -30,7 +31,7 @@ def get_disclaimer() -> dict:
     }
 
 
-@router.post("/reports/{report_id}/plain-summary", response_model=PlainSummaryResponse)
+@router.post("/reports/{report_id}/plain-summary", response_model=PlainSummaryResponse, dependencies=[Depends(clinical_scope)])
 def plain_summary(
     report_id: uuid.UUID,
     request: Request,

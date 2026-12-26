@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from barekat_genomics.api.deps import CurrentUser, assert_patient_access, require_permission
 from barekat_genomics.core.audit import client_ip, log_audit_event
 from barekat_genomics.core.database import get_db
-from barekat_genomics.core.rbac import Permission, is_physician_role
+from barekat_genomics.core.rbac import Permission
 from barekat_genomics.core.storage import get_storage
 from barekat_genomics.models.sample import SequencingSample
 from barekat_genomics.schemas import QcMetricsResponse, SampleListItem, SampleResponse
@@ -34,11 +34,6 @@ def list_samples(
         .limit(limit)
         .all()
     )
-    if user.organization_id is not None:
-        rows = [(s, p) for s, p in rows if p.organization_id == user.organization_id]
-    if is_physician_role(user.role):
-        rows = [(s, p) for s, p in rows if p.assigned_clinician_id == user.id]
-
     return [
         SampleListItem(
             id=sample.id,

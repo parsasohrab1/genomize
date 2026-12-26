@@ -37,10 +37,8 @@ def list_organizations(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_permission(Permission.TENANT_MANAGE)),
 ) -> list[OrganizationResponse]:
-    orgs = OrganizationService(db).list_all()
-    if user.role != "admin":
-        orgs = [o for o in orgs if o.id == user.organization_id]
-    return [OrganizationResponse.model_validate(o) for o in orgs]
+    current = OrganizationService(db).get(user.organization_id)
+    return [OrganizationResponse.model_validate(current)] if current else []
 
 
 @router.get("/me", response_model=OrganizationResponse)

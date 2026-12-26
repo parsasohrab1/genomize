@@ -38,7 +38,7 @@ class PartnerRateLimitMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         if "/partner/" in path:
             api_key = request.headers.get("X-API-Key") or ""
-            limit = int(request.headers.get("X-RateLimit-Override", "60") or 60)
+            limit = 60
             bucket = api_key[:24] or (request.client.host if request.client else "anon")
             # the actual limit is set from the partner route state; default 60
             limit = getattr(request.state, "partner_rate_limit", limit)
@@ -56,3 +56,33 @@ def check_partner_rate(key_id: str, limit_per_minute: int) -> None:
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Partner API request rate limit exceeded",
         )
+
+
+def check_login_rate(request: Request, username: str) -> None:
+    """Shared, expiring counters for authentication attempts outside development."""
+    import hashlib
+    import hmac
+    from redis import Redis
+    from redis.exceptions import RedisError
+    from barekat_genomics.core.config import get_settings
+
+    settings = get_settings()
+    if settings.app_env == "development":
+        return
+    address = request.client.host if request.client else "unknown"
+    minute = int(time.time() // 60)
+    values = (("source", address), ("account", username.strip().casefold()))
+    try:
+        with Redis.from_url(settings.redis_url, socket_timeout=2, socket_connect_timeout=2) as redis:
+            with redis.pipeline(transaction=True) as batch:
+                for kind, value in values:
+                    digest = hmac.new(settings.secret_key.encode(), value.encode(), hashlib.sha256).hexdigest()
+                    key = f"genomize:login:{minute}:{kind}:{digest}"
+                    batch.incr(key)
+                    batch.expire(key, 120)
+                source, _, account, _ = batch.execute()
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="Login temporarily unavailable") from exc
+    if source > 60 or account > 10:
+        raise HTTPException(status_code=429, detail="Too many login attempts",
+                            headers={"Retry-After": str(60 - int(time.time()) % 60)})

@@ -21,6 +21,7 @@ from barekat_genomics.core.rbac import (
 from barekat_genomics.core.security import TokenDecodeError, verify_access_token
 from barekat_genomics.core.tenant import set_current_org_id
 from barekat_genomics.models.patient import Patient
+from barekat_genomics.models.organization import OrganizationMembership
 from barekat_genomics.models.user import User
 from barekat_genomics.services.organization_service import OrganizationService
 
@@ -52,6 +53,8 @@ async def get_current_user(
 ) -> CurrentUser:
     settings = get_settings()
     if not settings.auth_enabled:
+        if settings.app_env != "development":
+            raise HTTPException(status_code=503, detail="Authentication configuration required")
         org = OrganizationService(db).ensure_default()
         set_current_org_id(org.id)
         return CurrentUser(
@@ -72,7 +75,7 @@ async def get_current_user(
     try:
         payload = verify_access_token(token)
         user_id = uuid.UUID(payload["sub"])
-    except (TokenDecodeError, KeyError, ValueError):
+    except (TokenDecodeError, KeyError, ValueError, TypeError, AttributeError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token",
@@ -80,26 +83,28 @@ async def get_current_user(
         )
 
     user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
-    if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    if not user or payload.get("role") != user.role:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session no longer valid")
 
-    org_id = user.organization_id
-    token_org = payload.get("org")
-    if token_org:
+    try:
+        org_id = uuid.UUID(payload["org"]) if "org" in payload else user.organization_id
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise HTTPException(status_code=401, detail="Invalid token organization") from exc
+    if x_organization_id is not None:
         try:
-            org_id = uuid.UUID(token_org)
-        except ValueError:
-            pass
+            org_id = uuid.UUID(x_organization_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid X-Organization-Id") from exc
 
-    if x_organization_id:
-        try:
-            requested = uuid.UUID(x_organization_id)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid X-Organization-Id")
-        if user.role == "admin" or OrganizationService(db).user_belongs(user.id, requested):
-            org_id = requested
-        else:
-            raise HTTPException(status_code=403, detail="Membership in this organization is not allowed")
+    org = OrganizationService(db).get(org_id) if org_id else None
+    if not org or not org.is_active:
+        raise HTTPException(status_code=403, detail="Active organization required")
+    if org_id != user.organization_id:
+        membership = db.query(OrganizationMembership).filter_by(
+            user_id=user.id, organization_id=org_id
+        ).first()
+        if not membership or (user.role == "admin" and membership.org_role not in ("admin", "owner")):
+            raise HTTPException(status_code=403, detail="Organization access denied")
 
     set_current_org_id(org_id)
     return CurrentUser(
@@ -124,9 +129,8 @@ def require_permission(permission: Permission):
 
 
 def can_access_patient(user: CurrentUser, patient: Patient) -> bool:
-    if user.organization_id and patient.organization_id and patient.organization_id != user.organization_id:
-        if user.role != "admin":
-            return False
+    if not patient or user.organization_id is None or patient.organization_id != user.organization_id:
+        return False
     if is_privileged_role(user.role):
         return True
     if is_physician_role(user.role):

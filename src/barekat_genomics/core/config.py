@@ -3,6 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -120,6 +121,25 @@ class Settings(BaseSettings):
     sentry_release: str = ""
     sentry_traces_sample_rate: float = 0.1
     sentry_profiles_sample_rate: float = 0.0
+
+    @model_validator(mode="after")
+    def enforce_production_controls(self):
+        if self.app_env != "development" and not self.auth_enabled:
+            raise ValueError("Authentication is required outside development")
+        if self.app_env != "production":
+            return self
+        if not 1 <= self.access_token_expire_minutes <= 480:
+            raise ValueError("Production session lifetime must be between 1 and 480 minutes")
+        if self.debug or not self.audit_log_enabled:
+            raise ValueError("Production requires authentication, audit logging and debug disabled")
+        if min(len(self.secret_key.strip()), len(self.encryption_key.strip())) < 32 or (
+            self.secret_key == self.encryption_key
+            or self.secret_key.startswith("change-me") or self.encryption_key.startswith("change-me")
+        ):
+            raise ValueError("Configure distinct non-default signing and encryption secrets")
+        if self.s3_secret_key == "barekatsecret" or "barekat:barekat@" in self.database_url:
+            raise ValueError("Replace development database and storage credentials")
+        return self
 
     @property
     def is_production(self) -> bool:

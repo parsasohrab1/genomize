@@ -50,6 +50,8 @@ def list_variants(
             .filter(VariantAnnotation.variant_id == variant.id)
             .all()
         )
+        if not annotations and not is_privileged_role(user.role):
+            continue
         ann_responses = [VariantAnnotationResponse.model_validate(a) for a in annotations]
         primary = annotations[0] if annotations else None
         kb = _registry.lookup(

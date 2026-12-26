@@ -41,6 +41,7 @@ def log_audit_event(
 
     try:
         entry = AuditLog(
+            organization_id=db.info.get("organization_id"),
             user_id=user_id,
             action=action,
             resource_type=resource_type,
@@ -56,7 +57,7 @@ def log_audit_event(
             "audit_event_failed",
             action=action,
             resource_type=resource_type,
-            error=str(exc),
+            error_type=type(exc).__name__,
         )
         return
 
