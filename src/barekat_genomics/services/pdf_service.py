@@ -116,6 +116,8 @@ def generate_clinical_pdf(
     approved_at: datetime | None,
     approver_name: str | None,
     digital_signature: str | None,
+    revision: int = 1,
+    summary: str | None = None,
 ) -> bytes:
     font_path = _find_font()
     if not font_path:
@@ -142,6 +144,9 @@ def generate_clinical_pdf(
     )
     status_fa = "Final" if report_status == "completed" else "Pending approval"
     pdf.cell(0, 7, _shape_persian(f"Status: {status_fa}"), ln=True, align="R")
+    _multi_line(pdf, f"Revision: {revision}", size=10)
+    if summary:
+        _multi_line(pdf, summary, size=10)
     schema_ver = clinical_content.get("schema_version", "1.0")
     pdf.cell(0, 7, _shape_persian(f"Report schema version: {schema_ver}"), ln=True, align="R")
     meta = clinical_content.get("metadata") or {}
@@ -304,8 +309,10 @@ def generate_clinical_pdf(
     pdf.cell(0, 9, _shape_persian("Digital signature"), new_x="LMARGIN", new_y="NEXT", align="R", fill=True)
     pdf.ln(2)
     pdf.set_font("Clinical", size=8)
-    sig = digital_signature or compute_report_signature(report_id, clinical_content, None)
-    _multi_line(pdf, f"Signature (HMAC-SHA256): {sig[:48]}...", h=5, size=8)
+    if digital_signature:
+        _multi_line(pdf, f"HMAC-SHA256: {digital_signature}", h=5, size=8)
+    else:
+        _multi_line(pdf, "No approval signature recorded", h=5, size=8)
     if approver_name and approved_at:
         pdf.cell(
             0,
@@ -320,7 +327,7 @@ def generate_clinical_pdf(
     pdf.cell(
         0,
         5,
-        _shape_persian("This document was generated electronically and signed with the server key."),
+        _shape_persian("Generated electronically by Genomize."),
         ln=True,
         align="R",
     )

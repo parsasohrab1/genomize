@@ -21,7 +21,7 @@ from barekat_genomics.schemas import (
     EHRVariantExport,
 )
 from barekat_genomics.services.patient_service import PatientService
-from barekat_genomics.services.report_service import ReportService
+from barekat_genomics.services.report_service import ReportService, UnresolvedReportError
 
 router = APIRouter(prefix="/ehr")
 
@@ -46,7 +46,10 @@ def _load_export(db: Session, patient_id: uuid.UUID, user: CurrentUser) -> tuple
     assert_patient_access(user, patient)
 
     report_service = ReportService(db)
-    export = report_service.export_for_ehr(patient_id)
+    try:
+        export = report_service.export_for_ehr(patient_id)
+    except UnresolvedReportError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     if not export:
         raise HTTPException(status_code=404, detail="No data found for export")
 
