@@ -1,0 +1,66 @@
+name: stabilization-baseline
+on:
+  push:
+    branches: [chore/baseline-stabilization]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: baseline
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d baseline"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e ".[dev]"
+      - name: Record dependencies and repository inventory
+        run: |
+          python --version
+          python -m pip list --format=freeze | tee versions.txt
+          git ls-files | cut -d/ -f1 | sort | uniq -c
+          git ls-files 'tests/*.py' 'alembic/versions/*.py'
+          python -m pip check
+      - name: Check migration history and upgrade an empty database
+        if: success() || failure()
+        env:
+          DATABASE_URL: postgresql://postgres:local_ci_only@127.0.0.1:5432/baseline
+        run: |
+          alembic heads
+          alembic history
+          alembic upgrade head
+          alembic current
+          alembic check
+      - name: Generate synthetic fixtures
+        if: success() || failure()
+        run: python scripts/generate_integrated_genomics_synthetic.py --samples 90
+      - name: Full application suite with configured coverage gate
+        if: success() || failure()
+        run: python -m pytest -q --tb=short --junitxml=application.xml
+      - name: Research suite
+        if: success() || failure()
+        run: python -m pytest -q -o addopts= research/pgx_equity --junitxml=research.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-evidence
+          retention-days: 14
+          path: |
+            versions.txt
+            application.xml
+            research.xml
