@@ -1,7 +1,7 @@
 name: stabilization-baseline
 on:
   push:
-    branches: [chore/baseline-stabilization, fix/database-integrity]
+    branches: [chore/baseline-stabilization, fix/database-integrity, fix/report-integrity]
   workflow_dispatch:
 
 permissions:

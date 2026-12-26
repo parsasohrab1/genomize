@@ -1,0 +1,49 @@
+name: report-integrity
+on:
+  push:
+    branches: [fix/report-integrity]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: baseline
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d baseline"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e ".[dev]"
+      - name: Rehearse migration and rollback on disposable PostgreSQL
+        env:
+          DATABASE_URL: postgresql://postgres:local_ci_only@127.0.0.1:5432/baseline
+        run: |
+          alembic upgrade 008
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/legacy.sql
+          alembic upgrade 010
+          alembic downgrade 009
+          alembic downgrade 008
+          alembic upgrade head
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/check_job.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/sql/check_report.sql
+          if alembic downgrade 009 >rollback.log 2>&1; then exit 1; fi
+          grep 'Cannot discard report history' rollback.log
+          alembic current
+      - name: Run execution isolation and report revision tests
+        if: success() || failure()
+        run: python -m pytest -q -o addopts= tests/test_job_integrity.py tests/test_report_versions.py

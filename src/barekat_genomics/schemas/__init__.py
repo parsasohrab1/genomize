@@ -294,12 +294,21 @@ class PlatformSettingsResponse(BaseModel):
     clinical_report_schema_version: str = "1.0"
 
 
+class ReportRevisionRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    reason: str = Field(min_length=1, max_length=1000)
+    summary: str = Field(min_length=1, max_length=10000)
+
+
 class ReportResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     patient_id: UUID
     report_type: str
+    revision: int = 1
+    previous_report_id: UUID | None = None
     status: str
     summary: str | None
     drug_recommendations: dict | None
