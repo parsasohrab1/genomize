@@ -121,6 +121,8 @@ class PipelineService:
         if not job.results_scoped:
             raise ValueError("Create a new job for pre-009 samples")
 
+        if job.recover_at is not None and not token:
+            raise delivery.LostDelivery()
         job_id = job.id
 
         def check_owner():

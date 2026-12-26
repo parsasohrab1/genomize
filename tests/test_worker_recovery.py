@@ -120,3 +120,25 @@ def test_cancel_at_publication_boundary(db_session, submitted, monkeypatch):
     monkeypatch.setattr("barekat_genomics.services.pipeline_service.run_full_pipeline", cancel_during_work)
     assert execute_delivery(db_session, job.id, job.celery_task_id)["status"] == "superseded"
     assert job.status == "cancelled" and not db_session.query(GenomicReport).count()
+
+
+def test_lost_message_replaced_and_old_token_ignored(db_session, submitted):
+    job = submitted[0]()
+    token = job.celery_task_id
+    due(db_session, job)
+    assert job.error_message == "delivery_timeout" and job.stage == "retry_wait"
+    due(db_session, job)
+    assert execute_delivery(db_session, job.id, token)["status"] == "ignored"
+    assert job.retry_count == 1 and job.stage == "queued"
+
+
+def test_dispatch_ack_loss_does_not_reset_a_claim(db_session, submitted):
+    submit, sender = submitted
+
+    def accepted(job, sample):
+        assert delivery.claim(db_session, job.id, job.celery_task_id)
+        raise TimeoutError("lost broker acknowledgement")
+
+    sender.submit.side_effect = accepted
+    job = submit()
+    assert job.status == "running" and job.retry_count == 0

@@ -80,6 +80,9 @@ def fail_attempt(db, job_id, token, reason, transient):
 def publish(db, job):
     # This reservation is already committed. A crash here is recovered by the sweep.
     job_id, token = job.id, job.celery_task_id
+    if not token or job.status != "pending" or job.stage != "queued":
+        db.rollback()
+        return
     try:
         get_runner("celery").submit(job, None)
     except Exception as exc:
