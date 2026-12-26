@@ -14,7 +14,7 @@ from barekat_genomics.pipeline.interpretation import (
     generate_drug_recommendations,
     interpret_variants,
 )
-from barekat_genomics.pipeline.mode import assert_production_ready, is_production_pipeline
+from barekat_genomics.pipeline.mode import assert_production_ready, checked_production_mode
 from barekat_genomics.pipeline.preprocessing import (
     QCMetrics,
     enrich_qc_with_bam_coverage,
@@ -74,7 +74,8 @@ def run_full_pipeline(
     try:
         if module_id == "tumor_normal" and normal_interpretations is None:
             raise ValueError("Missing paired result")
-        if is_production_pipeline() and ft != "VCF":
+        production = checked_production_mode()
+        if production and ft != "VCF":
             assert_production_ready(genome_build)
 
         _stage("quality_control")
@@ -95,11 +96,11 @@ def run_full_pipeline(
         bam_path: Path | None = None
         if ft == "VCF":
             _stage("alignment")  # skip — stage bookmark for UI parity
-        elif ft == "FASTQ" and is_production_pipeline():
+        elif ft == "FASTQ" and production:
             _stage("alignment")
             bam_path = align_fastq(file_path, work, genome_build)
             qc = enrich_qc_with_bam_coverage(qc, bam_path)
-        elif ft in ("BAM", "CRAM") and is_production_pipeline():
+        elif ft in ("BAM", "CRAM") and production:
             _stage("alignment")
             bam_path = prepare_bam(file_path, work)
             qc = enrich_qc_with_bam_coverage(qc, bam_path)
@@ -151,6 +152,8 @@ def run_full_pipeline(
         if module_result.summary_fa:
             summary = f"{module_result.summary_fa}\n\n{summary}"
 
+        if checked_production_mode() != production:
+            raise RuntimeError("Execution mode changed during processing")
         return PipelineResult(
             qc_metrics=qc,
             variants=filtered,

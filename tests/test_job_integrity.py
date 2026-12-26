@@ -36,7 +36,7 @@ def fake_result(label):
     ann = Record(gene=label, consequence=None, clinical_significance=None, pharmacogenomic_effect=None,
                  priority_score=1, ml_score=1.0, ml_confidence=1.0, interpretation="fixture")
     return Record(success=True, qc_metrics=qc, interpretations=[(call, ann)], variants=[call],
-                  report_summary="fixture", drug_recommendations={}, clinical_content={}, module_analysis={})
+                  report_summary="fixture", drug_recommendations={}, clinical_content={"schema_version": "1.0"}, module_analysis={})
 
 
 def test_three_runs_are_independent(db_session, sample, monkeypatch):

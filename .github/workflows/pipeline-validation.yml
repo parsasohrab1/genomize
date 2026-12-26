@@ -24,4 +24,4 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install -e ".[dev]"
-      - run: python -m pytest -q -o addopts= tests/test_pipeline_guards.py tests/test_job_integrity.py tests/test_report_versions.py
+      - run: python -m pytest -q -o addopts= tests/test_pipeline_guards.py tests/test_phase1_pipeline.py tests/test_job_integrity.py tests/test_report_versions.py

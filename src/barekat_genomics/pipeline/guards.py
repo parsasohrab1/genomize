@@ -1,6 +1,7 @@
 """Input, execution-mode and result checks shared by submission and workers."""
 
 import json
+from collections import Counter
 import sys
 from pathlib import Path
 
@@ -58,9 +59,22 @@ def failure_reason(result):
         for pair in pairs
     ):
         return "incomplete_result"
-    if not isinstance(getattr(result, "clinical_content", None), dict) or not (
-        getattr(result, "report_summary", None) or ""
-    ).strip():
+    # Interpretation may reorder records by priority, but cannot omit or substitute them.
+    def key(call):
+        return call.chromosome, call.position, call.ref_allele, call.alt_allele
+
+    try:
+        if Counter(map(key, calls)) != Counter(key(pair[0]) for pair in pairs):
+            return "incomplete_result"
+    except (AttributeError, TypeError):
+        return "incomplete_result"
+    summary = getattr(result, "report_summary", None)
+    if not isinstance(summary, str) or not summary.strip():
+        return "incomplete_result"
+    if not all(isinstance(getattr(result, name, None), dict)
+               for name in ("clinical_content", "drug_recommendations", "module_analysis")):
+        return "incomplete_result"
+    if not result.clinical_content:
         return "incomplete_result"
     return None
 

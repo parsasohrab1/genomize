@@ -127,4 +127,38 @@ def test_no_fallback(monkeypatch):
     monkeypatch.setattr(mode, "get_settings", lambda: SimpleNamespace(pipeline_mode="production"))
     monkeypatch.setattr(mode, "missing_production_tools", lambda: ["missing"])
     with pytest.raises(RuntimeError, match="fallback disabled"):
-        mode.is_production_pipeline()
+        mode.checked_production_mode()
+
+
+def test_invalid_pair_api(client, inputs, runner):
+    response = client.post("/api/v1/pipeline/run", json={
+        "sample_id": str(inputs[0].id), "module": "tumor_normal",
+        "paired_sample_id": str(inputs[0].id),
+    })
+    assert response.status_code == 422
+    runner.assert_not_called()
+
+
+def test_simulation_cannot_enter_production(db_session, inputs, runner, monkeypatch):
+    from barekat_genomics.services.report_service import ReportService, UnresolvedReportError
+
+    runner.return_value = result()
+    PipelineService(db_session).start_pipeline(inputs[0].id, False)
+    report = db_session.query(GenomicReport).one()
+    report.status = "completed"
+    db_session.commit()
+    monkeypatch.setattr("barekat_genomics.services.report_service.get_settings",
+                        lambda: SimpleNamespace(app_env="production"))
+    with pytest.raises(UnresolvedReportError, match="Production export"):
+        ReportService(db_session).export_for_ehr(report.patient_id)
+
+
+def test_same_count_different_records_are_rejected():
+    from barekat_genomics.pipeline.guards import failure_reason
+
+    output = result()
+    first = SimpleNamespace(chromosome="1", position=1, ref_allele="A", alt_allele="G")
+    other = SimpleNamespace(chromosome="1", position=2, ref_allele="A", alt_allele="G")
+    output.variants = [first]
+    output.interpretations = [(other, object())]
+    assert failure_reason(output) == "incomplete_result"
