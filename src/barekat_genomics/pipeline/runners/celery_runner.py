@@ -9,10 +9,9 @@ from barekat_genomics.pipeline.runners.base import PipelineRunner
 class CeleryRunner(PipelineRunner):
     name = "celery"
 
-    def submit(self, job: PipelineJob, sample: SequencingSample) -> str | None:
+    def submit(self, job: PipelineJob, sample: SequencingSample | None) -> str | None:
         from barekat_genomics.tasks.pipeline_tasks import run_pipeline_task
 
         queue = resolve_celery_queue(job.priority)
-        job.celery_queue = queue
-        task = run_pipeline_task.apply_async(args=[str(job.id)], queue=queue)
+        task = run_pipeline_task.apply_async(args=[str(job.id)], queue=queue, task_id=job.celery_task_id, retry=False)
         return task.id

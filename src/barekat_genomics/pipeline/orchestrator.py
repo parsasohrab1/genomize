@@ -39,6 +39,7 @@ class PipelineResult:
     module_analysis: dict | None = None
     error: str | None = None
     work_dir: str | None = None
+    retryable: bool = False
 
 
 def run_full_pipeline(
@@ -175,5 +176,6 @@ def run_full_pipeline(
             report_summary="Error during processing.",
             success=False,
             error=str(e),
+            retryable=isinstance(e, (ConnectionError, TimeoutError)),
             work_dir=str(work),
         )

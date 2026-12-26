@@ -63,6 +63,15 @@ services:
           memory: 8G
     command: celery -A barekat_genomics.tasks.celery_app worker -Q urgent --loglevel=info --concurrency=2
 
+  recovery:
+    build: .
+    env_file: .env
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    command: python -m barekat_genomics.tasks.recovery
+
   postgres:
     image: postgres:16-alpine
     environment:

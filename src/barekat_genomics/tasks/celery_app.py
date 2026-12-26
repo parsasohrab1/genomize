@@ -36,7 +36,7 @@ celery_app.conf.update(
     },
     task_annotations={
         "barekat_genomics.run_pipeline": {
-            "max_retries": 3,
+            "max_retries": 0,
             "acks_late": True,
         },
     },

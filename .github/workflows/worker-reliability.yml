@@ -1,0 +1,56 @@
+name: worker-reliability
+on:
+  push:
+    branches: [fix/worker-reliability]
+  pull_request:
+    paths:
+      - 'src/barekat_genomics/tasks/**'
+      - 'src/barekat_genomics/services/delivery.py'
+      - 'tests/test_worker_recovery.py'
+      - 'tests/worker_postgres.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: baseline
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d baseline"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e ".[dev]"
+      - name: Synthetic delivery and cancellation checks
+        run: python -m pytest -q -o addopts= tests/test_worker_recovery.py tests/test_pipeline_guards.py tests/test_job_integrity.py
+      - name: Migration round trip and simultaneous claims
+        if: success() || failure()
+        env:
+          DATABASE_URL: postgresql://postgres:local_ci_only@127.0.0.1:5432/baseline
+          CELERY_BROKER_URL: redis://127.0.0.1:6379/1
+          CELERY_RESULT_BACKEND: redis://127.0.0.1:6379/2
+          PIPELINE_MODE: simulated
+        run: |
+          alembic upgrade head
+          alembic downgrade 010
+          alembic upgrade head
+          python tests/worker_postgres.py
+          if alembic downgrade 010 >rollback.log 2>&1; then exit 1; fi
+          grep 'Cannot remove active recovery state' rollback.log
