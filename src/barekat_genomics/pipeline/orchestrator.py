@@ -72,6 +72,8 @@ def run_full_pipeline(
             on_stage(name)
 
     try:
+        if module_id == "tumor_normal" and normal_interpretations is None:
+            raise ValueError("Missing paired result")
         if is_production_pipeline() and ft != "VCF":
             assert_production_ready(genome_build)
 
@@ -103,6 +105,10 @@ def run_full_pipeline(
             qc = enrich_qc_with_bam_coverage(qc, bam_path)
         else:
             _stage("alignment")
+
+        if qc.passed is not True:
+            return PipelineResult(qc, [], [], {}, {}, "Quality control failed.", False,
+                                  error="Final QC failed", work_dir=str(work))
 
         _stage("variant_calling")
         raw_variants = call_variants(

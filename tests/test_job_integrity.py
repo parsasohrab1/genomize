@@ -75,6 +75,7 @@ def test_three_runs_are_independent(db_session, sample, monkeypatch):
 
 def test_duplicate_rolls_back_whole_result(db_session, sample, monkeypatch):
     result = fake_result("duplicate")
+    result.variants *= 2
     result.interpretations *= 2
     monkeypatch.setattr("barekat_genomics.services.pipeline_service.run_full_pipeline",
                         lambda *args, **kwargs: result)

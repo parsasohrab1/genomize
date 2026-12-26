@@ -21,7 +21,9 @@ def is_production_pipeline() -> bool:
     settings = get_settings()
     if settings.pipeline_mode != "production":
         return False
-    return len(missing_production_tools()) == 0
+    if missing_production_tools():
+        raise RuntimeError("Production tools unavailable. Simulation fallback disabled.")
+    return True
 
 
 def assert_production_ready(genome_build: str | None = None) -> None:

@@ -14,6 +14,7 @@ from barekat_genomics.core.rbac import Permission
 from barekat_genomics.models.pipeline import PipelineJob
 from barekat_genomics.models.sample import SequencingSample
 from barekat_genomics.modules.registry import list_modules
+from barekat_genomics.pipeline.guards import InvalidInput
 from barekat_genomics.pipeline.mode import missing_production_tools
 from barekat_genomics.pipeline.reference import validate_reference_bundle
 from barekat_genomics.schemas import (
@@ -147,8 +148,10 @@ def start_pipeline(
             module=data.module,
             paired_sample_id=data.paired_sample_id,
         )
+    except InvalidInput as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e)) from e
     log_audit_event(
         db,
         user_id=str(user.id),

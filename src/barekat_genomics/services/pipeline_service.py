@@ -17,7 +17,8 @@ from barekat_genomics.models.pipeline import PipelineJob
 from barekat_genomics.models.sample import SequencingSample
 from barekat_genomics.models.variant import Variant, VariantAnnotation
 from barekat_genomics.models.report import GenomicReport
-from barekat_genomics.modules.registry import DEFAULT_MODULE, get_module
+from barekat_genomics.modules.registry import DEFAULT_MODULE
+from barekat_genomics.pipeline.guards import InvalidInput, execution_record, failure_reason, validate_inputs
 from barekat_genomics.pipeline.orchestrator import run_full_pipeline
 from barekat_genomics.pipeline.priority import resolve_priority
 from barekat_genomics.pipeline.runners import get_runner
@@ -69,13 +70,10 @@ class PipelineService:
             raise ValueError(f"Sample not found: {sample_id}")
 
         module_id = module or DEFAULT_MODULE
-        mod = get_module(module_id)
-        if mod.requires_paired_sample and not paired_sample_id:
-            raise ValueError(f"Module {mod.name_fa} requires a paired sample (paired_sample_id)")
-        if paired_sample_id:
-            paired = self.db.query(SequencingSample).filter(SequencingSample.id == paired_sample_id).first()
-            if not paired:
-                raise ValueError(f"Paired sample not found: {paired_sample_id}")
+        paired = self.db.get(SequencingSample, paired_sample_id) if paired_sample_id else None
+        if paired_sample_id and paired is None:
+            raise ValueError(f"Paired sample not found: {paired_sample_id}")
+        validate_inputs(sample, module_id, paired)
 
         settings = get_settings()
         job_priority = resolve_priority(priority or sample.priority)
@@ -85,6 +83,7 @@ class PipelineService:
             sample_id=sample_id,
             paired_sample_id=paired_sample_id,
             module=module_id,
+            qc_metrics={"requested_mode": settings.pipeline_mode},
             stage="queued",
             status="pending",
             priority=job_priority,
@@ -128,30 +127,57 @@ class PipelineService:
             self.db.refresh(job)
 
         with track_pipeline(job.priority, job.backend) as outcome:
+            if job.status == "completed":
+                return
             job.status = "running"
+            job.error_message = None
+            job.completed_at = None
             job.stage = "quality_control"
             job.started_at = datetime.now(timezone.utc)
             self.db.commit()
 
+            def reject(reason: str, *, paired: bool = False) -> None:
+                record_pipeline_error(job.stage, error_type=reason)
+                job.status = "failed"
+                job.error_message = ("paired_" if paired else "") + reason
+                job.completed_at = datetime.now(timezone.utc)
+                self.db.commit()
+                outcome["status"] = "failed"
+
             try:
+                requested = (job.qc_metrics or {}).get("requested_mode")
+                settings = get_settings()
+                if requested != settings.pipeline_mode or (
+                    settings.app_env == "production" and requested != "production"
+                ):
+                    reject("execution_mode_mismatch")
+                    return
+                if job.sample_id != sample.id:
+                    reject("sample_mismatch")
+                    return
+                normal_sample = self.db.get(SequencingSample, job.paired_sample_id) if job.paired_sample_id else None
+                if job.paired_sample_id and normal_sample is None:
+                    reject("missing_paired_sample")
+                    return
+                validate_inputs(sample, job.module, normal_sample)
+                execution = execution_record(sample)
+                job.qc_metrics = {"requested_mode": requested, "execution": execution}
                 normal_interpretations = None
-                if job.module == "tumor_normal" and job.paired_sample_id:
-                    normal_sample = (
-                        self.db.query(SequencingSample)
-                        .filter(SequencingSample.id == job.paired_sample_id)
-                        .first()
+                if normal_sample is not None:
+                    normal_result = run_full_pipeline(
+                        normal_sample.storage_path,
+                        normal_sample.file_type,
+                        normal_sample.genome_build,
+                        sample_label=normal_sample.sample_id,
+                        module_id="pharmacogenomics",
+                        assay_type=normal_sample.assay_type or "panel",
                     )
-                    if normal_sample:
-                        normal_result = run_full_pipeline(
-                            normal_sample.storage_path,
-                            normal_sample.file_type,
-                            normal_sample.genome_build,
-                            sample_label=normal_sample.sample_id,
-                            module_id="pharmacogenomics",
-                            assay_type=getattr(normal_sample, "assay_type", None) or "panel",
-                        )
-                        if normal_result.success:
-                            normal_interpretations = normal_result.interpretations
+                    reason = failure_reason(normal_result)
+                    job.qc_metrics = {**job.qc_metrics, "paired_passed": reason is None}
+                    if reason:
+                        reject(reason, paired=True)
+                        return
+                    normal_interpretations = normal_result.interpretations
 
                 result = run_full_pipeline(
                     sample.storage_path,
@@ -163,6 +189,10 @@ class PipelineService:
                     normal_interpretations=normal_interpretations,
                     on_stage=on_stage,
                 )
+                reason = failure_reason(result)
+            except InvalidInput:
+                reject("invalid_input")
+                return
             except Exception as exc:
                 log.exception("pipeline_execution_failed", job_id=str(job.id))
                 capture_exception(exc, job_id=str(job.id), sample_id=str(sample.id))
@@ -174,36 +204,19 @@ class PipelineService:
                 outcome["status"] = "failed"
                 raise
 
-            qc = result.qc_metrics
+            qc = getattr(result, "qc_metrics", None)
+            passed = getattr(qc, "passed", None) is True
             job.qc_metrics = {
-                "total_reads": qc.total_reads,
-                "mean_quality": qc.mean_quality,
-                "gc_content": qc.gc_content,
-                "duplication_rate": qc.duplication_rate,
-                "mean_depth": qc.mean_depth,
-                "coverage_pct_10x": qc.coverage_pct_10x,
-                "coverage_pct_20x": qc.coverage_pct_20x,
-                "passed": qc.passed,
-                "warnings": qc.warnings,
+                **job.qc_metrics,
+                **{name: getattr(qc, name, None) for name in (
+                    "total_reads", "mean_quality", "gc_content", "duplication_rate",
+                    "mean_depth", "coverage_pct_10x", "coverage_pct_20x", "warnings",
+                )},
+                "passed": passed,
             }
-            record_qc_result(qc.passed)
-            self.db.commit()
-
-            if not result.success:
-                error_type = "qc_failed" if not qc.passed else "pipeline_error"
-                record_pipeline_error(job.stage, error_type=error_type)
-                if result.error:
-                    log.warning(
-                        "pipeline_failed",
-                        job_id=str(job.id),
-                        error=result.error,
-                        qc_passed=qc.passed,
-                    )
-                job.status = "failed"
-                job.error_message = result.error
-                job.completed_at = datetime.now(timezone.utc)
-                self.db.commit()
-                outcome["status"] = "failed"
+            record_qc_result(passed)
+            if reason:
+                reject(reason)
                 return
 
             try:
@@ -257,6 +270,7 @@ class PipelineService:
                     drug_recommendations=result.drug_recommendations,
                     clinical_content=result.clinical_content,
                     variant_summary={
+                        "execution": execution,
                         "total_variants": len(result.variants),
                         "high_priority": sum(
                             1 for _, i in result.interpretations if i.ml_score > ML_REVIEW_THRESHOLD
