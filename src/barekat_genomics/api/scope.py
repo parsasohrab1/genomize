@@ -33,15 +33,31 @@ def clinical_scope(
     if is_physician_role(user.role):
         patient_ids = patient_ids.where(patients.c.assigned_clinician_id == user.id)
     sample_ids = select(samples.c.id).where(samples.c.patient_id.in_(patient_ids))
+    report_filter = GenomicReport.patient_id.in_(patient_ids)
+    variant_filter = Variant.sample_id.in_(sample_ids)
     variant_ids = select(variants.c.id).where(variants.c.sample_id.in_(sample_ids))
+    if is_physician_role(user.role):
+        reports = GenomicReport.__table__.alias()
+        finalized_jobs = select(reports.c.pipeline_job_id).where(
+            reports.c.patient_id.in_(patient_ids), reports.c.status == "completed"
+        )
+        report_filter &= GenomicReport.status == "completed"
+        variant_filter &= Variant.pipeline_job_id.in_(finalized_jobs)
+        variant_ids = variant_ids.where(variants.c.pipeline_job_id.in_(finalized_jobs))
+    annotation_filter = VariantAnnotation.variant_id.in_(variant_ids)
+    if is_physician_role(user.role):
+        annotation_filter &= (
+            VariantAnnotation.requires_genetic_review.is_(False)
+            | (VariantAnnotation.review_status == "approved")
+        )
     cohort_ids = select(cohorts.c.id).where(cohorts.c.organization_id == org)
     rules = (
         (Patient, Patient.id.in_(patient_ids)),
         (SequencingSample, SequencingSample.patient_id.in_(patient_ids)),
         (PipelineJob, PipelineJob.sample_id.in_(sample_ids)),
-        (GenomicReport, GenomicReport.patient_id.in_(patient_ids)),
-        (Variant, Variant.sample_id.in_(sample_ids)),
-        (VariantAnnotation, VariantAnnotation.variant_id.in_(variant_ids)),
+        (GenomicReport, report_filter),
+        (Variant, variant_filter),
+        (VariantAnnotation, annotation_filter),
         (Cohort, Cohort.organization_id == org),
         (CohortMember, CohortMember.cohort_id.in_(cohort_ids) & CohortMember.sample_id.in_(sample_ids)),
         (AuditLog, AuditLog.organization_id == org),

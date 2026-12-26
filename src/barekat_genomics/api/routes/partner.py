@@ -5,6 +5,9 @@ from __future__ import annotations
 import uuid
 import hashlib
 
+from barekat_genomics.core.config import get_settings
+from barekat_genomics.models.patient import Patient
+from barekat_genomics.models.sample import SequencingSample
 from barekat_genomics.models.organization import Organization
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
@@ -128,6 +131,13 @@ def partner_run_pipeline(
     partner: PartnerContext = Depends(get_partner),
 ) -> dict:
     _require_scope(partner, "pipeline:run")
+    if get_settings().app_env != "development":
+        registered = (db.query(SequencingSample.id)
+                      .join(Patient, Patient.id == SequencingSample.patient_id)
+                      .filter(Patient.organization_id == partner.organization_id,
+                              SequencingSample.storage_path == body.file_path).first())
+        if not registered:
+            raise HTTPException(status_code=404, detail="Registered sample required")
     chash = content_hash_for_path(body.file_path)
     cache_key = build_pipeline_cache_key(
         content_hash=chash,

@@ -1,6 +1,7 @@
 """JWT authentication."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from barekat_genomics.api.middleware.rate_limit import check_login_rate
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
@@ -14,9 +15,11 @@ router = APIRouter(prefix="/auth")
 
 @router.post("/login", response_model=TokenResponse)
 def login(
+    request: Request,
     form: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ) -> TokenResponse:
+    check_login_rate(request, form.username)
     service = AuthService(db)
     result = service.authenticate(form.username, form.password)
     if not result:

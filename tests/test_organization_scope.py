@@ -137,3 +137,31 @@ def test_production_validation(override):
     assert Settings(_env_file=None, **values).is_production
     with pytest.raises(ValidationError):
         Settings(_env_file=None, **{**values, **override})
+
+
+def test_changed_role_invalidates_session(client, labs, db_session, monkeypatch):
+    monkeypatch.setattr(deps, "get_settings", lambda: SimpleNamespace(auth_enabled=True))
+    a = labs[0]
+    token = create_access_token(str(a.user.id), "admin", a.user.email, str(a.org.id))
+    a.user.role = "lab_tech"
+    db_session.commit()
+    assert client.get("/api/v1/patients/", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+
+
+def test_pending_report_not_shown_to_physician(client, labs, db_session, monkeypatch):
+    monkeypatch.setattr(deps, "get_settings", lambda: SimpleNamespace(auth_enabled=True))
+    a = labs[0]
+    a.user.role = "physician"
+    a.report.status = "pending_review"
+    db_session.commit()
+    token = create_access_token(str(a.user.id), "physician", a.user.email, str(a.org.id))
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get(f"/api/v1/reports/{a.report.id}", headers=headers).status_code == 404
+    assert client.get("/api/v1/dashboard/stats", headers=headers).json()["variants_detected"] == 0
+
+
+def test_stale_token_membership_denied(client, labs, monkeypatch):
+    monkeypatch.setattr(deps, "get_settings", lambda: SimpleNamespace(auth_enabled=True))
+    a, b = labs
+    token = create_access_token(str(a.user.id), "admin", a.user.email, str(b.org.id))
+    assert client.get("/api/v1/dashboard/stats", headers={"Authorization": f"Bearer {token}"}).status_code == 403

@@ -17,6 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
       postgres:
         image: postgres:16-alpine
         env:
@@ -44,6 +47,29 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO audit_logs (id, organization_id, action, resource_type) VALUES (gen_random_uuid(), gen_random_uuid(), 'fixture', 'fixture')"
           if alembic downgrade 011 >rollback.log 2>&1; then exit 1; fi
           grep 'Cannot remove audit organization history' rollback.log
+      - name: Verify the shared login rate limit
+        env:
+          APP_ENV: staging
+          AUTH_ENABLED: 'true'
+          REDIS_URL: redis://127.0.0.1:6379/0
+        run: |
+          python - <<'PY'
+          from types import SimpleNamespace
+          from fastapi import HTTPException
+          from barekat_genomics.api.middleware.rate_limit import check_login_rate
+          from unittest.mock import patch
+          request = SimpleNamespace(client=SimpleNamespace(host="192.0.2.1"))
+          with patch("barekat_genomics.api.middleware.rate_limit.time.time", return_value=1800):
+              for _ in range(10):
+                  check_login_rate(request, "user@example.test")
+              try:
+                  check_login_rate(request, "USER@example.test")
+              except HTTPException as exc:
+                  assert exc.status_code == 429
+              else:
+                  raise AssertionError("Expected login throttle")
+              check_login_rate(request, "second@example.test")
+          PY
       - name: Organization and role checks
         if: success() || failure()
         run: python -m pytest -q -o addopts= tests/test_organization_scope.py tests/test_phase3_enterprise.py tests/test_rbac.py tests/test_report_versions.py tests/test_worker_recovery.py

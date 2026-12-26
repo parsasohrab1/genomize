@@ -53,6 +53,8 @@ async def get_current_user(
 ) -> CurrentUser:
     settings = get_settings()
     if not settings.auth_enabled:
+        if settings.app_env != "development":
+            raise HTTPException(status_code=503, detail="Authentication configuration required")
         org = OrganizationService(db).ensure_default()
         set_current_org_id(org.id)
         return CurrentUser(
@@ -81,8 +83,8 @@ async def get_current_user(
         )
 
     user = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
-    if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    if not user or payload.get("role") != user.role:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session no longer valid")
 
     try:
         org_id = uuid.UUID(payload["org"]) if "org" in payload else user.organization_id

@@ -72,7 +72,7 @@ def create_access_token(
 
 def decode_access_token(token: str) -> dict:
     settings = get_settings()
-    return jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
+    return jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM], options={"require_exp": True, "require_sub": True})
 
 
 class TokenDecodeError(Exception):
