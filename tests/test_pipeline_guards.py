@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from barekat_genomics.models.patient import Patient
+from barekat_genomics.services.organization_service import OrganizationService
 from barekat_genomics.models.pipeline import PipelineJob
 from barekat_genomics.models.report import GenomicReport
 from barekat_genomics.models.sample import SequencingSample
@@ -18,7 +19,7 @@ from barekat_genomics.services.pipeline_service import PipelineService
 
 @pytest.fixture
 def inputs(db_session):
-    patient = Patient(external_id="synthetic-pair")
+    patient = Patient(organization_id=OrganizationService(db_session).ensure_default().id, external_id="synthetic-pair")
     db_session.add(patient)
     db_session.flush()
     rows = [SequencingSample(patient_id=patient.id, sample_id=label, storage_path=label, file_type="VCF")
@@ -46,7 +47,7 @@ def test_invalid_submission(db_session, inputs, runner, problem):
     primary, paired = inputs
     module = "tumor_normal"
     if problem == "patient":
-        other = Patient(external_id="other")
+        other = Patient(organization_id=OrganizationService(db_session).ensure_default().id, external_id="other")
         db_session.add(other)
         db_session.flush()
         paired.patient_id = other.id

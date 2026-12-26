@@ -4,7 +4,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import structlog
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from barekat_genomics.api.scope import clinical_scope
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -79,20 +80,20 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix=prefix, tags=["Auth"])
     app.include_router(users.router, prefix=prefix, tags=["Users"])
     app.include_router(organizations.router, prefix=prefix, tags=["Organizations"])
-    app.include_router(billing.router, prefix=prefix, tags=["Billing"])
-    app.include_router(compliance.router, prefix=prefix, tags=["Compliance"])
-    app.include_router(cohorts.router, prefix=prefix, tags=["Cohorts"])
+    app.include_router(billing.router, prefix=prefix, dependencies=[Depends(clinical_scope)], tags=["Billing"])
+    app.include_router(compliance.router, prefix=prefix, dependencies=[Depends(clinical_scope)], tags=["Compliance"])
+    app.include_router(cohorts.router, prefix=prefix, dependencies=[Depends(clinical_scope)], tags=["Cohorts"])
     app.include_router(partner.router, prefix=prefix, tags=["Partner API"])
     app.include_router(knowledge_assets.router, prefix=prefix, tags=["Knowledge Assets"])
-    app.include_router(integrations.router, prefix=prefix, tags=["Integrations"])
-    app.include_router(patients.router, prefix=prefix, tags=["Patients"])
-    app.include_router(samples.router, prefix=prefix, tags=["Samples"])
-    app.include_router(pipeline.router, prefix=prefix, tags=["Pipeline"])
-    app.include_router(reports.router, prefix=prefix, tags=["Reports"])
-    app.include_router(ehr.router, prefix=prefix, tags=["EHR Integration"])
-    app.include_router(dashboard.router, prefix=prefix, tags=["Dashboard"])
-    app.include_router(variants.router, prefix=prefix, tags=["Variants"])
-    app.include_router(audit.router, prefix=prefix, tags=["Audit"])
+    app.include_router(integrations.router, prefix=prefix, dependencies=[Depends(clinical_scope)], tags=["Integrations"])
+    app.include_router(patients.router, prefix=prefix, dependencies=[Depends(clinical_scope)], tags=["Patients"])
+    app.include_router(samples.router, prefix=prefix, dependencies=[Depends(clinical_scope)], tags=["Samples"])
+    app.include_router(pipeline.router, prefix=prefix, dependencies=[Depends(clinical_scope)], tags=["Pipeline"])
+    app.include_router(reports.router, prefix=prefix, dependencies=[Depends(clinical_scope)], tags=["Reports"])
+    app.include_router(ehr.router, prefix=prefix, dependencies=[Depends(clinical_scope)], tags=["EHR Integration"])
+    app.include_router(dashboard.router, prefix=prefix, dependencies=[Depends(clinical_scope)], tags=["Dashboard"])
+    app.include_router(variants.router, prefix=prefix, dependencies=[Depends(clinical_scope)], tags=["Variants"])
+    app.include_router(audit.router, prefix=prefix, dependencies=[Depends(clinical_scope)], tags=["Audit"])
     app.include_router(settings_routes.router, prefix=prefix, tags=["Settings"])
     app.include_router(ai.router, prefix=prefix, tags=["AI Decision Support"])
 

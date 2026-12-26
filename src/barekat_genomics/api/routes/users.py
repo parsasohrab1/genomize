@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from barekat_genomics.api.deps import CurrentUser, require_permission
+from barekat_genomics.models.user import User
 from barekat_genomics.core.database import get_db
 from barekat_genomics.core.rbac import Permission
 from barekat_genomics.schemas import UserResponse
@@ -65,6 +66,7 @@ def update_role(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_permission(Permission.USERS_MANAGE)),
 ) -> UserResponse:
+    _require_local_user(db, user, user_id)
     try:
         updated = UserService(db).update_role(user_id, body.role)
     except ValueError as exc:
@@ -79,9 +81,17 @@ def set_active(
     user_id: uuid.UUID,
     body: UserActiveUpdate,
     db: Session = Depends(get_db),
-    _: CurrentUser = Depends(require_permission(Permission.USERS_MANAGE)),
+    user: CurrentUser = Depends(require_permission(Permission.USERS_MANAGE)),
 ) -> UserResponse:
+    _require_local_user(db, user, user_id)
     updated = UserService(db).set_active(user_id, body.is_active)
     if not updated:
         raise HTTPException(status_code=404, detail="User not found")
     return UserResponse.model_validate(updated)
+
+
+def _require_local_user(db, actor, user_id):
+    if not actor.organization_id or not db.query(User.id).filter_by(
+        id=user_id, organization_id=actor.organization_id
+    ).first():
+        raise HTTPException(status_code=404, detail="User not found")

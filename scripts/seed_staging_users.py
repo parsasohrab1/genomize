@@ -5,6 +5,7 @@ import os
 import uuid
 
 from barekat_genomics.core.config import get_settings
+from barekat_genomics.services.organization_service import OrganizationService
 from barekat_genomics.core.database import SessionLocal
 from barekat_genomics.core.security import hash_password
 from barekat_genomics.models.user import User
@@ -25,12 +26,14 @@ def seed() -> None:
         raise RuntimeError("Prepare generated staging credentials before seeding accounts.")
 
     with SessionLocal() as db:
+        org = OrganizationService(db).ensure_default()
         for email, name, role, key in DEMO_USERS:
             if db.query(User).filter(User.email == email).first():
                 print(f"skip: {email} (exists)")
                 continue
             db.add(User(
                 id=uuid.uuid4(),
+                organization_id=org.id,
                 email=email,
                 hashed_password=hash_password(passwords[key]),
                 full_name=name,

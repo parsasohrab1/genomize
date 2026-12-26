@@ -4,6 +4,7 @@ import pytest
 
 from barekat_genomics.core.review import REPORT_STATUS_PENDING_FINAL
 from barekat_genomics.models.patient import Patient
+from barekat_genomics.services.organization_service import OrganizationService
 from barekat_genomics.models.pipeline import PipelineJob
 from barekat_genomics.models.report import GenomicReport
 from barekat_genomics.models.sample import SequencingSample
@@ -16,7 +17,7 @@ from barekat_genomics.services.report_snapshot import verify_snapshot
 def approved(db_session):
     db = db_session
     user = User(email="approver@example.test", hashed_password="unused", full_name="Reviewer")
-    patient = Patient(external_id="sample-only")
+    patient = Patient(organization_id=OrganizationService(db_session).ensure_default().id, external_id="sample-only")
     db.add_all([patient, user])
     db.flush()
     sample = SequencingSample(patient_id=patient.id, sample_id="fixture", file_type="VCF", storage_path="fake")
@@ -77,7 +78,7 @@ def test_invalid_snapshot_blocks_output(db_session, approved):
 def test_revision_api(client, approved):
     from barekat_genomics.api.deps import CurrentUser, get_current_user
 
-    actor = CurrentUser(approved.approved_by, "approver@example.test", "admin", "Reviewer")
+    actor = CurrentUser(approved.approved_by, "approver@example.test", "admin", "Reviewer", approved.patient.organization_id)
     client.app.dependency_overrides[get_current_user] = lambda: actor
     endpoint = f"/api/v1/reports/{approved.id}/revisions"
     assert client.post(endpoint, json={"summary": "Correction", "reason": " "}).status_code == 422

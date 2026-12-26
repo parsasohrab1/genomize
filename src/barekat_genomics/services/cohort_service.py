@@ -90,6 +90,9 @@ class CohortService:
         return self.db.query(Cohort).filter(Cohort.id == cohort_id).first()
 
     def add_sample(self, cohort_id: uuid.UUID, sample_id: uuid.UUID) -> CohortMember:
+        cohort = self.db.query(Cohort).filter(Cohort.id == cohort_id).first()
+        if not cohort:
+            raise ValueError("Cohort not found")
         sample = self.db.query(SequencingSample).filter(SequencingSample.id == sample_id).first()
         if not sample:
             raise ValueError("Sample not found")
@@ -101,6 +104,8 @@ class CohortService:
         if existing:
             return existing
         patient = self.db.query(Patient).filter(Patient.id == sample.patient_id).first()
+        if not patient or not patient.organization_id or patient.organization_id != cohort.organization_id:
+            raise ValueError("Sample not found")
         m = CohortMember(
             cohort_id=cohort_id,
             sample_id=sample_id,

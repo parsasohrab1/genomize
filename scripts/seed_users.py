@@ -2,8 +2,10 @@
 """Create default users for each RBAC role."""
 
 import sys
+from barekat_genomics.core.config import get_settings
 import uuid
 
+from barekat_genomics.services.organization_service import OrganizationService
 from barekat_genomics.core.database import SessionLocal
 from barekat_genomics.core.security import hash_password
 from barekat_genomics.models.user import User
@@ -37,8 +39,11 @@ DEFAULT_USERS = [
 
 
 def seed() -> None:
+    if get_settings().app_env != "development":
+        raise RuntimeError("Default accounts are limited to development")
     db = SessionLocal()
     try:
+        org = OrganizationService(db).ensure_default()
         created = 0
         for spec in DEFAULT_USERS:
             existing = db.query(User).filter(User.email == spec["email"]).first()
@@ -47,6 +52,7 @@ def seed() -> None:
                 continue
             user = User(
                 id=uuid.uuid4(),
+                organization_id=org.id,
                 email=spec["email"],
                 hashed_password=hash_password(spec["password"]),
                 full_name=spec["full_name"],
@@ -55,7 +61,7 @@ def seed() -> None:
             )
             db.add(user)
             created += 1
-            print(f"created: {spec['email']} / {spec['password']} ({spec['role']})")
+            print(f"created: {spec['email']} ({spec['role']})")
         db.commit()
         print(f"\nDone. {created} user(s) created.")
     finally:

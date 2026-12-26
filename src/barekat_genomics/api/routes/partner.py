@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import uuid
+import hashlib
+
+from barekat_genomics.models.organization import Organization
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -42,6 +45,10 @@ def get_partner(
     row = ApiKeyService(db).authenticate(x_api_key)
     if not row:
         raise HTTPException(status_code=401, detail="Invalid API key")
+    org = db.get(Organization, row.organization_id)
+    if not org or not org.is_active:
+        raise HTTPException(status_code=403, detail="Active organization required")
+    db.info["organization_id"] = org.id
     check_partner_rate(str(row.id), row.rate_limit_per_minute or 60)
     return PartnerContext(
         organization_id=row.organization_id,
@@ -129,6 +136,7 @@ def partner_run_pipeline(
         genome_build=body.genome_build,
         module_id=body.module_id,
     )
+    cache_key = hashlib.sha256(f"{partner.organization_id}:{cache_key}".encode()).hexdigest()
     cache_svc = ResultCacheService(db)
     cost_svc = ComputeCostService(db)
 
