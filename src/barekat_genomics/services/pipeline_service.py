@@ -22,6 +22,7 @@ from barekat_genomics.pipeline.guards import InvalidInput, execution_record, fai
 from barekat_genomics.pipeline.orchestrator import run_full_pipeline
 from barekat_genomics.pipeline.priority import resolve_priority
 from barekat_genomics.pipeline.runners import get_runner
+from barekat_genomics.services import delivery
 
 
 STAGE_PROGRESS = {
@@ -89,24 +90,24 @@ class PipelineService:
             priority=job_priority,
             backend=job_backend,
         )
+        if async_mode and job_backend == "celery":
+            delivery.prepare(job)
         self.db.add(job)
         self.db.commit()
         self.db.refresh(job)
 
-        if async_mode:
-            runner = get_runner(job_backend)
-            external_id = runner.submit(job, sample)
-            if job_backend == "celery":
-                job.celery_task_id = external_id
-            else:
-                job.external_job_id = external_id
+        if async_mode and job_backend == "celery":
+            delivery.publish(self.db, job)
+            self.db.refresh(job)
+        elif async_mode:
+            job.external_job_id = get_runner(job_backend).submit(job, sample)
             self.db.commit()
         else:
             self._execute_pipeline(job, sample)
 
         return job
 
-    def _execute_pipeline(self, job: PipelineJob, sample: SequencingSample) -> None:
+    def _execute_pipeline(self, job: PipelineJob, sample: SequencingSample, *, token: str | None = None) -> None:
         from barekat_genomics.core.observability.metrics import (
             record_pipeline_error,
             record_qc_result,
@@ -120,13 +121,20 @@ class PipelineService:
         if not job.results_scoped:
             raise ValueError("Create a new job for pre-009 samples")
 
+        job_id = job.id
+
+        def check_owner():
+            delivery.guard(self.db, job_id, token)
+
         def on_stage(stage: str) -> None:
+            check_owner()
             job.stage = stage
             job.status = "running"
             self.db.commit()
             self.db.refresh(job)
 
         with track_pipeline(job.priority, job.backend) as outcome:
+            check_owner()
             if job.status == "completed":
                 return
             job.status = "running"
@@ -137,6 +145,8 @@ class PipelineService:
             self.db.commit()
 
             def reject(reason: str, *, paired: bool = False) -> None:
+                check_owner()
+                job.recover_at = None
                 record_pipeline_error(job.stage, error_type=reason)
                 job.status = "failed"
                 job.error_message = ("paired_" if paired else "") + reason
@@ -172,6 +182,8 @@ class PipelineService:
                         module_id="pharmacogenomics",
                         assay_type=normal_sample.assay_type or "panel",
                     )
+                    if token and getattr(normal_result, "retryable", False):
+                        raise ConnectionError("paired_transport_error")
                     reason = failure_reason(normal_result)
                     job.qc_metrics = {**job.qc_metrics, "paired_passed": reason is None}
                     if reason:
@@ -189,11 +201,15 @@ class PipelineService:
                     normal_interpretations=normal_interpretations,
                     on_stage=on_stage,
                 )
+                if token and getattr(result, "retryable", False):
+                    raise ConnectionError("pipeline_transport_error")
                 reason = failure_reason(result)
             except InvalidInput:
                 reject("invalid_input")
                 return
             except Exception as exc:
+                if token:
+                    raise
                 log.exception("pipeline_execution_failed", job_id=str(job.id))
                 capture_exception(exc, job_id=str(job.id), sample_id=str(sample.id))
                 record_pipeline_error(job.stage, error_type=type(exc).__name__)
@@ -220,6 +236,7 @@ class PipelineService:
                 return
 
             try:
+                check_owner()
                 needs_genetic_review = False
                 for called, interp in result.interpretations:
                     requires_review = interp.ml_score > ML_REVIEW_THRESHOLD
@@ -285,12 +302,15 @@ class PipelineService:
                 self.db.add(report)
 
                 sample.status = "processed"
+                job.recover_at = None
                 job.status = "completed"
                 job.stage = "done"
                 job.completed_at = datetime.now(timezone.utc)
                 self.db.commit()
             except Exception:
                 self.db.rollback()
+                if token:
+                    raise
                 job.status = "failed"
                 job.error_message = "Result transaction failed"
                 job.completed_at = datetime.now(timezone.utc)

@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, UniqueConstraint, DateTime, ForeignKey, String, Text
+from sqlalchemy import Integer, Boolean, UniqueConstraint, DateTime, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -26,6 +26,8 @@ class PipelineJob(Base):
         UUID(as_uuid=True), ForeignKey("sequencing_samples.id"), nullable=True
     )
     module: Mapped[str] = mapped_column(String(50), default="pharmacogenomics", index=True)
+    retry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    recover_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     celery_task_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
     priority: Mapped[str] = mapped_column(String(20), default="normal", index=True)
     backend: Mapped[str] = mapped_column(String(30), default="celery")

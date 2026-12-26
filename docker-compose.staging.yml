@@ -54,6 +54,15 @@ services:
       - ./data:/data
     command: celery -A barekat_genomics.tasks.celery_app worker -Q default,urgent --loglevel=info --concurrency=2
 
+  recovery:
+    build: .
+    env_file: .env.staging
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    command: python -m barekat_genomics.tasks.recovery
+
   postgres:
     image: postgres:16-alpine
     environment:
